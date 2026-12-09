@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>SUPER OMEGA FIGHTERS</title>
-<meta name="claude:search" content="A retro pixel-art 2D fighting game with twelve fighters, played with the keyboard against the CPU or a second player on the same keyboard. Each fighter has simple one-button specials and a one-key super with a cinematic cutscene. Arcade-style versus fighter with a neon synthwave title screen, two stages and a best-of-three round format.">
+<meta name="claude:search" content="A retro pixel-art 2D fighting game with fifteen fighters, played with the keyboard against the CPU or a second player on the same keyboard. Each fighter has simple one-button specials and a one-key super with a cinematic cutscene. Arcade-style versus fighter with a neon synthwave title screen, two stages and a best-of-three round format.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
   html,body{margin:0;height:100%;background:#05030a;overflow:hidden;}
@@ -2309,6 +2309,416 @@ function mkGizmo() {
   return C;
 }
 
+// jagged lightning line (render only)
+function zap(x0, y0, x1, y1, col, segs) {
+  const n = segs || 6; let px = x0, py = y0;
+  const pts = [[x0, y0]];
+  for (let i = 1; i <= n; i++) { const k = i / n; pts.push([lerp(x0, x1, k) + (i < n ? rnd(-3, 3) : 0), lerp(y0, y1, k) + (i < n ? rnd(-5, 5) : 0)]); }
+  for (let i = 1; i < pts.length; i++) line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], OUT, 4);
+  for (let i = 1; i < pts.length; i++) line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], col, 2);
+  for (let i = 1; i < pts.length; i++) line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], '#ffffff', 1);
+}
+
+// ------------------------------------------------------------------ VOLTA (lightning android)
+function mkVolta() {
+  const WH = '#e4e8f4', WHD = '#9aa2bc', VI = '#6a4ad8', DK = '#22203a', YL = '#ffe83a';
+  const C = {
+    id: 'volta', name: 'VOLTA', full: 'VOLTA PROTOTYPE', style: 'ELECTRO-ANDROID', energy: YL, color: '#6a4ad8',
+    bio: 'A RACING ANDROID BUILT TO OUTRUN LIGHTNING, SO SHE STARTED THROWING IT INSTEAD. FAST, FLASHY AND ALWAYS CHARGED.',
+    quote: 'BATTERY AT 100%. YOURS LOOKS... LOW.',
+    stats: { POWER: 3, SPEED: 5, RANGE: 3, EASE: 3 },
+    hp: 950, s: .98, walkF: 2.5, walkB: 2.1, jv: 7.6, jg: .42, jx: 2.8, fdash: [7, 12], bdash: [5.5, 14],
+    dim: { thigh: 21, shin: 22, torso: 25, uarm: 14, farm: 15, neck: 4, headR: 7, foot: 7 }, th: { ua: 5, fa: 5, fist: 5, thigh: 7, shin: 6, foot: 4, waist: 11, chest: 16 },
+    hurt: { w: 26, h: 82, ch: 52 }, pushW: 24, throwRange: 40, cutPose: 'lash2',
+    cols: buildCols({ top: WH, ua: DK, fa: WH, fist: VI, thigh: DK, shin: WH, foot: VI }),
+    body: {
+      torso: [[-.16, 7, 7], [.15, 6.4, 6.4], [.5, 7.4, 7], [.88, 8.6, 8], [1.03, 6, 6]], torsoC: WH, neck: 2.6, neckC: DK,
+      ua: [{ c: DK, w: [[-.05, 3, 3], [1.05, 3, 3]] }],
+      fa: [{ c: WH, w: [[0, 3.6, 3.6], [1.02, 4.2, 4.2]], bands: [{ t: .82, c: YL, th: 1 }] }],
+      thigh: [{ c: DK, w: [[-.05, 3.6, 3.6], [1.05, 3.2, 3.2]] }],
+      shin: [{ c: WH, w: [[0, 4, 4], [.5, 4.6, 4.6], [1.03, 4, 4]], bands: [{ t: .2, c: YL, th: 1 }, { t: .3, c: VI, th: 2 }] }],
+      hand: { size: 6, c: VI, type: 'fist' }, foot: { len: 9, h: 4, c: VI, type: 'boot', trim: YL },
+    },
+    ribbons: [],
+    poses: {},
+    drawHead(cx, cy, fc) {
+      shapes(cx, cy, fc, [[-7, -8, 13, 14, WH], [-9, -6, 3, 14, VI], [-11, 2, 3, 8, VI], [3, -12, 2, 5, YL], [-3, -12, 2, 4, YL]]);
+      shapes(cx, cy, fc, [[-7, -8, 13, 2, '#ffffff'], [0, -4, 8, 3, DK], [1, -3, 6, 1, YL], [2, 2, 4, 1, WHD], [-5, -3, 2, 6, WHD]], false);
+    },
+    torsoDetail(f, J) {
+      const T = TF(J);
+      const c = T.at(.68, 2); disc(c.x, c.y, 7, OUT); disc(c.x, c.y, 5, YL); disc(c.x, c.y, 2, '#ffffff');
+      const a = T.at(.86, 6), b = T.at(.45, -1); line(a.x, a.y, b.x, b.y, VI, 2);
+      belt(f, J, 0, .12, VI, .5);
+      if (f.state === 'attack' && frameCount % 6 < 2) { const s = T.at(rnd(.2, 1), rnd(-6, 6)); line(s.x, s.y, s.x + rnd(-6, 6), s.y + rnd(-6, 6), YL, 1); }
+    },
+    drawWeapon(f, J, side) {
+      if (side !== 'near' || f.state !== 'attack' || !f.move) return;
+      const m = f.ms, fc = J.facing, w = J.wN;
+      if (m.lash > 0) zap(w.x, w.y, w.x + fc * m.lash, w.y + 2, YL, 7);
+      if (f.move.rise && f.mt < 14) for (let i = 0; i < 2; i++) zap(J.wN.x, J.wN.y, J.wN.x + fc * rnd(-6, 10), J.wN.y - rnd(20, 34), YL, 4);
+    },
+  };
+  Object.assign(C.poses, BASE_POSES, {
+    stance: P([0, 37], 10, [12, 0], [-11, 0], [14, -2], [6, -8]),
+    stance2: P([0, 36], 12, [12, 0], [-11, 0], [14, -4], [6, -10]),
+    lash1: P([-2, 37], -4, [12, 0], [-12, 0], [8, 0], [-6, 6]),
+    lash2: P([4, 36], 16, [16, 0], [-12, 0], [6, -8], [24, 4]),
+    surge: P([4, 30], 34, [18, 4], [-18, 6], [6, -14], [16, -6]),
+    guard: P([-2, 36], -6, [11, 0], [-12, 0], [12, 10], [14, 6]),
+    jab: P([3, 36], 14, [15, 0], [-12, 0], [8, -6], [28, 4]),
+    rise2: P([0, 42], -4, [4, 6], [-4, 12], [6, -10], [8, 34]),
+    win: P([0, 38], 0, [10, 0], [-10, 0], [6, -10], [4, 30]),
+  });
+  C.normals = stdNormals(.95);
+  C.cmds = [];
+  const lash = H => {
+    const reach = H ? 92 : 72;
+    return {
+      kind: 'special', name: 'ARC LASH', dur: H ? 34 : 30, anim: [['lash1', 7], ['lash2', 999]],
+      hits: [HIT({ from: 9, to: 13, box: [10, 36, reach + 6, 24], dmg: H ? 80 : 70, stun: 20, bstun: 14, hs: 10, spark: 'big', sfx: 'hhit', push: 3, chip: 14, col: C.energy })],
+      onFrame(f, t) {
+        const m = f.ms; m.lash = t >= 8 && t <= 15 ? Math.round(reach * Math.min(1, (t - 7) / 3)) : 0;
+        if (t === 8) Snd.play('special');
+      },
+    };
+  };
+  const surge = H => ({
+    kind: 'special', name: 'SURGE DASH', dur: H ? 34 : 30, inv: [2, H ? 14 : 12], anim: [['crouch', 5], ['surge', 999]],
+    hits: [HIT({ from: 6, to: H ? 16 : 14, box: [-6, 14, 42, 64], dmg: H ? 90 : 75, stun: 20, bstun: 14, kd: H ? 1 : 0, launch: [3, 4], hs: 10, spark: 'big', sfx: 'hhit', chip: 14, col: C.energy })],
+    onFrame(f, t) {
+      if (t === 5) Snd.play('dash');
+      if (t >= 6 && t <= (H ? 16 : 14) && !f.ms.stop) { f.fwd(H ? 9 : 8); addP({ x: f.x - f.facing * 8, y: f.y + rnd(10, 70), vx: -f.facing * 3, t: 'streak', life: 8, c: pick([C.energy, '#ffffff']), s: 1 }); }
+      else f.vx *= .7;
+    },
+    onHit(f) { f.ms.stop = true; f.vx *= .3; },
+  });
+  const counter = {
+    kind: 'special', name: 'STATIC SHOCK', dur: 26, inv: [0, 8], anim: [['jab', 999]],
+    hits: [HIT({ from: 2, to: 6, box: [4, 16, 56, 70], dmg: 120, stun: 26, bstun: 18, kd: 1, launch: [3, 6], hs: 16, spark: 'super', sfx: 'hhit', chip: 20, col: C.energy })],
+    onFrame(f, t) { if (t === 1) { Snd.play('explode'); shake(4); boom(f.x + f.facing * 26, f.y + 52, 18, [C.energy, '#ffffff']); } },
+  };
+  const guard = () => ({
+    kind: 'special', name: 'STATIC GUARD', dur: 34, parry: [3, 22], anim: [['guard', 34]], hits: [],
+    onFrame(f, t) {
+      if (t % 4 === 0 && t < 23) addP({ x: f.x + f.facing * 16 + rnd(-6, 6), y: f.y + rnd(30, 70), t: 'glow', life: 6, s: 2, c: C.energy });
+      if (f.ms.parried === 'melee' && Math.abs(f.opp.x - f.x) < 110) { f.startMove(counter); return; }
+      if (f.ms.parried && !f.ms.deflected) { f.ms.deflected = true; msg('GROUNDED', f.side, C.energy, 40); }
+    },
+  });
+  const rise = H => ({
+    kind: 'special', name: 'VOLT RISE', dur: 999, airborne: true, landRec: 16, inv: [0, 7], grav: .55, superCancel: true, rise: true, anim: [['crouch', 3], ['rise2', 999]],
+    hits: [0, 1, 2].map(k => HIT({ from: 3 + k * 5, to: 6 + k * 5, box: [-4, 40, 36, 58], dmg: k === 2 ? 55 : 30, stun: 22, bstun: 14, juggle: 1, kd: k === 2 ? 1 : 0, launch: k === 2 ? [2, 7] : [.4, 6], hs: k === 2 ? 13 : 5, spark: k === 2 ? 'big' : 'small', sfx: k === 2 ? 'hhit' : 'lhit', chip: 10, col: C.energy })),
+    onFrame(f, t) { if (t === 3) { f.vy = H ? 8.8 : 7.8; f.fwd(1.8); f.y = Math.max(1, f.y); Snd.play('special'); } },
+  });
+  C.specials = [
+    { name: 'ARC LASH', input: 'S', slot: 'n', ...LH(lash), desc: 'A WHIP OF LIGHTNING THAT CRACKS AT MID RANGE.' },
+    { name: 'SURGE DASH', input: '‚Üí + S', slot: 'f', ...LH(surge), desc: 'TURNS INTO A BOLT AND RUSHES FORWARD. DODGES ATTACKS AT THE START.' },
+    { name: 'STATIC GUARD', input: '‚Üê + S', slot: 'b', ...LH(guard), desc: 'COUNTER STANCE. CATCHES A STRIKE AND SHOCKS BACK. STOPS PROJECTILES.' },
+    { name: 'VOLT RISE', input: '‚Üì + S', slot: 'd', motion: 'dp', ...LH(rise), desc: '3-HIT RISING LIGHTNING UPPERCUT. INVINCIBLE ANTI-AIR.' },
+  ];
+  C.sup = {
+    kind: 'super', name: 'THUNDER RAIL', cost: 100, dur: 52, inv: [0, 12], anim: [['lash1', 12], ['jab', 40]], hits: [],
+    onFrame(f, t) {
+      if (t < 12) charge(f, C.energy);
+      if (t === 12) { spawnProj(f, { kind: 'beam', x: f.x + f.facing * 40, y: 58, vx: f.facing * 9, w: 42, h: 30, dmg: 50, hits: 5, hitCD: 4, stun: 22, bstun: 14, chip: 12, hs: 5, juggle: 1, kdLast: 1, power: 3, life: 100, col: C.energy, spark: 'big', super: true }); Snd.play('explode'); shake(6); }
+    },
+  };
+  C.ult = rushMove({
+    name: 'OVERLOAD', cost: 300, from: 8, to: 26, speed: 9.5, col: C.energy, hits: 12, every: 4, dmg: 22, finDmg: 140,
+    poses: ['jab', 'lash2', 'surge', 'lp2'], finPose: 'rise2', lockDist: 28,
+    fx(f, d) { addP({ x: d.x + rnd(-10, 10), y: d.y + rnd(30, 70), t: 'glow', life: 8, s: 3, c: pick([C.energy, '#ffffff']) }); },
+    finish(f, d) { lockHit(f, d, 140, { spark: 'super', col: C.energy, hs: 18, final: true }); launch(d, 3.2, 8, true); world.flash = 6; Snd.play('explode'); boom(d.x, d.y + 50, 30, [C.energy, '#ffffff', '#b89aff']); },
+  });
+  C.supDesc = 'FIRES A HUGE 5-HIT LIGHTNING BEAM ACROSS THE SCREEN.';
+  C.ultDesc = 'LIGHTNING-FAST DASH. ON HIT: A 12-HIT ELECTRIC FLURRY AND A THUNDERCLAP FINISH.';
+  C.extras = [['FAST FEET', 'PASSIVE', 'FASTEST WALK AND DASH OF ANY ROBOT.']];
+  C.ai = { ender: ['SURGE DASH'], close: [['VOLT RISE', .12], ['STATIC GUARD', .06]], mid: [['ARC LASH', .25], ['SURGE DASH', .15]], far: [['SURGE DASH', .15]], supRange: 'far' };
+  return C;
+}
+
+// ------------------------------------------------------------------ DOZER (construction mech)
+function mkDozer() {
+  const YW = '#ffc21a', YWD = '#b8820a', BK = '#2a2a30', GR = '#6a6a74', OR = '#ff8a1a';
+  const C = {
+    id: 'dozer', name: 'DOZER', full: 'DOZER D-90', style: 'HEAVY CONSTRUCTION', energy: OR, color: '#a8781a',
+    bio: 'A DEMOLITION ROBOT THAT GOT TIRED OF KNOCKING DOWN BUILDINGS. NOW IT KNOCKS DOWN FIGHTERS. SLOW, HUGE, UNSTOPPABLE.',
+    quote: 'SITE CLEARED. PLEASE WEAR A HARD HAT NEXT TIME.',
+    stats: { POWER: 5, SPEED: 1, RANGE: 4, EASE: 3 },
+    hp: 1200, s: 1.14, walkF: 1.3, walkB: 1.2, jv: 6.6, jg: .42, jx: 2.1, fdash: [4.4, 18], bdash: [4, 20], dmgTaken: .92,
+    dim: { thigh: 20, shin: 20, torso: 28, uarm: 15, farm: 16, neck: 2, headR: 8, foot: 8 }, th: { ua: 7, fa: 7, fist: 7, thigh: 9, shin: 8, foot: 5, waist: 16, chest: 20 },
+    hurt: { w: 34, h: 86, ch: 58 }, pushW: 32, throwRange: 44, portraitY: 12, cutPose: 'ball2',
+    cols: buildCols({ top: YW, ua: BK, fa: YW, fist: GR, thigh: BK, shin: YW, foot: BK }),
+    body: {
+      torso: [[-.16, 9, 9], [.1, 10, 10], [.5, 11.5, 11], [.9, 12.5, 12], [1.04, 10, 10]], torsoC: YW, neck: 4, neckC: BK,
+      ua: [{ c: BK, w: [[-.05, 4.6, 4.6], [1.05, 4.6, 4.6]], bands: [.25, .5, .75].map(t => ({ t, c: GR })) }],
+      fa: [{ c: YW, w: [[0, 6, 6], [1.02, 6.8, 6.8]], square: true, bands: [{ t: .85, c: BK, th: 2 }], studs: [.35] }],
+      thigh: [{ c: BK, w: [[-.05, 5, 5], [1.05, 5, 5]], bands: [.3, .6].map(t => ({ t, c: GR })) }],
+      shin: [{ c: YW, w: [[0, 6.4, 6.4], [.6, 7.2, 7.2], [1.03, 8, 8]], square: true, bands: [{ t: .15, c: BK, th: 2 }, { t: .55, c: BK, th: 1 }] }],
+      hand: { size: 10, c: GR, type: 'fist' }, foot: { len: 13, h: 6, c: BK, type: 'boot', trim: YW },
+    },
+    ribbons: [],
+    poses: {},
+    drawHead(cx, cy, fc) {
+      const lit = (frameCount >> 3) % 2;
+      shapes(cx, cy, fc, [[-9, -9, 18, 15, YW], [-2, -14, 5, 5, lit ? OR : '#a84a10'], [-11, -4, 3, 7, BK]]);
+      shapes(cx, cy, fc, [[-9, -9, 18, 2, '#ffe07a'], [-4, -5, 13, 6, BK], [-3, -4, 11, 4, '#4ab8e8'], [-2, -4, 3, 1, '#c8f0ff'], [-8, 2, 16, 4, BK],
+        [-7, 3, 2, 2, YW], [-3, 3, 2, 2, YW], [1, 3, 2, 2, YW], [5, 3, 2, 2, YW], [-1, -13, 3, 1, '#ffd0a0']], false);
+    },
+    torsoDetail(f, J) {
+      const T = TF(J), P2 = (t, o) => { const p = T.at(t, o); return [p.x, p.y]; };
+      for (let i = 0; i < 4; i++) oPoly([P2(.44 + i * .1, 11), P2(.48 + i * .1, 11), P2(.44 + i * .1, -10), P2(.4 + i * .1, -10)], BK);   // hazard stripes
+      const v = T.at(.95, 0); rect(v.x - 6, v.y - 1, 12, 2, BK);
+      belt(f, J, 0, .14, BK, .8);
+      const pipe = T.at(.9, -12), top = T.at(1.15, -14); line(pipe.x, pipe.y, top.x, top.y, OUT, 5); line(pipe.x, pipe.y, top.x, top.y, GR, 3);
+      const puff = (frameCount >> 2) % 8; X.globalAlpha = .5 - puff * .06; disc(top.x - J.facing * puff * .6, top.y - 3 - puff * 1.5, 3 + puff * .6, '#8a8a94'); X.globalAlpha = 1;
+    },
+    drawWeapon(f, J, side) {
+      if (side !== 'near' || f.state !== 'attack' || !f.move) return;
+      const m = f.ms, w = J.wN;
+      if (m.ball) {
+        const bx = w.x + J.facing * m.ball[0], by = w.y - m.ball[1];
+        for (let i = 1; i <= 5; i++) { const x = lerp(w.x, bx, i / 6), y = lerp(w.y, by, i / 6) + Math.sin(i / 6 * Math.PI) * 4; rect(x - 2, y - 2, 4, 4, OUT); rect(x - 1, y - 1, 2, 2, GR); }
+        disc(bx, by, 22, OUT); disc(bx, by, 19, '#4a4a54'); disc(bx - 3, by - 3, 9, '#7a7a88'); rect(bx - 4, by - 5, 3, 2, '#b8b8c8');
+      }
+      if (m.hook) {
+        const hx = J.hip.x + (f.opp.x - f.x), hy = GROUND - f.opp.y - 74;
+        line(hx, -20, hx, hy - 6, OUT, 3); line(hx, -20, hx, hy - 6, '#8a8a94', 1);
+        rect(hx - 5, hy - 7, 10, 4, OUT); rect(hx - 4, hy - 6, 8, 2, OR);
+      }
+    },
+  };
+  Object.assign(C.poses, BASE_POSES, {
+    stance: P([0, 35], 6, [13, 0], [-12, 0], [16, -8], [10, -12]),
+    stance2: P([0, 34.4], 7, [13, 0], [-12, 0], [16, -9], [10, -13]),
+    ball1: P([-4, 35], -12, [13, 0], [-13, 0], [10, -6], [-16, 10]),
+    ball2: P([5, 34], 20, [17, 0], [-12, 0], [8, -10], [26, 6]),
+    doze: P([3, 30], 30, [18, 0], [-18, 4], [20, -4], [20, -10]),
+    pound1: P([0, 36], -6, [12, 0], [-12, 0], [6, 30], [10, 32]),
+    pound2: P([0, 26], 24, [15, 0], [-12, 0], [22, -30], [26, -30]),
+    grab1: P([2, 34], 10, [14, 0], [-12, 0], [20, 0], [22, -2]),
+    lift: P([0, 35], -8, [12, 0], [-12, 0], [8, 32], [12, 30]),
+    slam: P([4, 28], 26, [16, 0], [-12, 0], [24, -20], [28, -22]),
+    win: P([0, 36], 0, [12, 0], [-12, 0], [10, 26], [-14, 8]),
+  });
+  C.normals = stdNormals(1.1, { shp: { st: 10, rc: 19 }, shk: { st: 11, rc: 20 } });
+  C.cmds = [];
+  const ball = H => ({
+    kind: 'special', name: 'WRECKING BALL', dur: H ? 50 : 44, anim: [['ball1', 13], ['ball2', 999]],
+    hits: [HIT({ from: 14, to: 18, box: [16, 20, H ? 92 : 78, 50], dmg: H ? 135 : 115, stun: 24, bstun: 16, kd: H ? 1 : 0, launch: [3, 4.5], hs: 14, spark: 'big', sfx: 'slam', push: 5, chip: 22, col: C.energy })],
+    onFrame(f, t) {
+      const m = f.ms, R = H ? 82 : 68;
+      if (t < 13) m.ball = [-14 - t, -8 - t * 2];
+      else if (t < 26) { const k = Math.min(1, (t - 12) / 5); m.ball = [lerp(-26, R, k), lerp(-34, 4, k)]; }
+      else m.ball = [lerp(R, 10, Math.min(1, (t - 26) / 12)), lerp(4, -10, Math.min(1, (t - 26) / 12))];
+      if (t === 13) Snd.play('hwhiff');
+    },
+  });
+  const doze = H => {
+    const end = H ? 36 : 28;
+    return {
+      kind: 'special', name: 'BULLDOZE', dur: end + 20, armor: [2, end], anim: [['crouch', 12], ['doze', 999]],
+      hits: [HIT({ from: 12, to: end, box: [8, 8, 40, 64], dmg: H ? 115 : 100, stun: 22, bstun: 14, kd: 1, launch: [4, 4], chip: 22, hs: 13, spark: 'big', sfx: 'hhit', push: 4, col: C.energy })],
+      onFrame(f, t) {
+        if (t === 12) Snd.play('dash');
+        if (t >= 12 && t <= end && !f.ms.stop) { f.fwd(H ? 6 : 5); if (t % 2 === 0) dust(f.x - f.facing * 14, 0, 1, -f.facing); }
+        else f.vx *= .75;
+      },
+      onHit(f) { f.ms.stop = true; f.vx *= .2; },
+    };
+  };
+  const pound = H => ({
+    kind: 'special', name: 'JACKHAMMER', dur: 48, anim: [['pound1', 16], ['pound2', 32]], hits: [],
+    onFrame(f, t) {
+      if (t === 16 || (H && t === 26)) {
+        spawnProj(f, { kind: 'quake', x: f.x + f.facing * 34, y: 8, vx: f.facing * (t === 16 ? 4.5 : 6), w: 26, h: 16, dmg: H ? 60 : 80, guard: 'low', groundOnly: true, kd: 1, launch: [1.5, 5], stun: 20, bstun: 14, chip: 14, hs: 10, life: 64, limit: 'jack', col: C.energy, spark: 'big', sfx: 'hhit' });
+        shake(5); dust(f.x + f.facing * 24, 0, 10, f.facing); Snd.play('slam');
+      }
+    },
+  });
+  const crane = H => ({
+    kind: 'special', name: 'CRANE CRUSH', dur: 999, anim: [['grab1', 5], ['grab1', 999]], hits: [], grab: true,
+    onFrame(f, t) {
+      const m = f.ms, o = f.opp;
+      if (t === 5 && canGrab(f, o, H ? 52 : 64)) { startLock(f, o); m.g = 0; Snd.play('grab'); }
+      if (!m.lock) { if (t >= 36) f.endMove(); return; }
+      m.g++;
+      if (m.g < 20) { m.pose = 'lift'; place(o, f.x + f.facing * 10, lerp(6, 76, m.g / 20), 'launch', 0); }
+      else if (m.g < 28) { m.pose = 'slam'; const k = (m.g - 20) / 8; place(o, f.x + f.facing * lerp(10, 36, k), lerp(76, 2, k), 'launch', lerp(0, 160, k)); }
+      else if (m.g === 28) { lockHit(f, o, H ? 230 : 200, { spark: 'big', sfx: 'slam', hs: 14, final: true }); launch(o, 1.5, 4, true); shake(10); dust(o.x, 0, 14, 0); }
+      else if (m.g >= 48) f.endMove();
+    },
+  });
+  C.specials = [
+    { name: 'WRECKING BALL', input: 'S', slot: 'n', ...LH(ball), desc: 'SWINGS A HUGE WRECKING BALL. SLOW, BUT HITS HARD AND FAR.' },
+    { name: 'BULLDOZE', input: '‚Üí + S', slot: 'f', ...LH(doze), desc: 'ARMORED CHARGE: PLOWS THROUGH ONE HIT WITHOUT FLINCHING.' },
+    { name: 'JACKHAMMER', input: '‚Üê + S', slot: 'b', ...LH(pound), cond: f => projCount(f, 'jack') === 0, desc: 'POUNDS THE GROUND AND SENDS A LOW SHOCKWAVE. JUMP OVER IT.' },
+    { name: 'CRANE CRUSH', input: '‚Üì + S', slot: 'd', ...LH(crane), desc: 'UNBLOCKABLE COMMAND GRAB. LIFTS THE FOE AND SLAMS THEM DOWN.' },
+  ];
+  C.sup = rushMove({
+    name: 'DEMOLITION DAY', cost: 100, from: 10, to: 28, speed: 7, col: C.energy, hits: 5, every: 8, dmg: 40, finDmg: 150,
+    wind: 'crouch', dashPose: 'doze', poses: ['ball2', 'slam', 'hp2'], finPose: 'pound2', lockDist: 34,
+    fx(f, d) { shake(4); dust(d.x, 0, 4, 0); },
+  });
+  C.ult = {
+    kind: 'super', name: 'SKYSCRAPER DROP', cost: 300, dur: 999, inv: [0, 10], anim: [['grab1', 6], ['grab1', 999]], hits: [], grab: true,
+    onFrame(f, t) {
+      const m = f.ms, o = f.opp;
+      if (t === 6 && canGrab(f, o, 78)) { startLock(f, o); m.g = 0; Snd.play('grab'); }
+      if (!m.lock) { if (t >= 40) f.endMove(); return; }
+      m.g++;
+      const hx = f.x + f.facing * 30;
+      if (m.g < 50) {
+        const k = Math.min(1, m.g / 40); m.pose = 'lift'; place(o, hx, lerp(4, 104, k * k), 'launch', 0);
+        m.hook = true;
+        if (m.g === 2) msg('LIFTING...', f.side, '#ffd23a', 40);
+      } else if (m.g < 64) {
+        const k = (m.g - 50) / 14; m.hook = false; m.pose = 'pound1'; place(o, hx, lerp(104, 2, k * k), 'launch', k * 180);
+      } else if (m.g === 64) {
+        m.pose = 'pound2'; place(o, hx, 2, 'down');
+        lockHit(f, o, 380, { spark: 'super', sfx: 'slam', hs: 22, final: true, col: C.energy }); launch(o, 1.2, 3, true);
+        shake(18); world.flash = 6; dust(hx, 0, 30, 0); Snd.play('explode');
+        for (const d of [-1, 1]) spawnProj(f, { kind: 'quake', x: hx + d * 26, y: 8, vx: d * 5, w: 30, h: 18, dmg: 0, nohit: true, life: 34, col: C.energy, super: true });
+      } else if (m.g >= 92) f.endMove();
+    },
+  };
+  C.supDesc = 'BULLDOZER CHARGE. ON HIT: 5 HEAVY SMASHES AND A GROUND-SHAKING FINISH.';
+  C.ultDesc = 'GRAB SUPER. A CRANE HOISTS THE FOE TO THE SKY... AND LETS GO.';
+  C.extras = [['STEEL FRAME', 'PASSIVE', 'TAKES LESS DAMAGE. BULLDOZE HAS ARMOR.']];
+  C.ai = { ender: ['WRECKING BALL'], close: [['CRANE CRUSH', .14], ['BULLDOZE', .06]], mid: [['WRECKING BALL', .22], ['BULLDOZE', .15], ['JACKHAMMER', .1]], far: [['JACKHAMMER', .3], ['BULLDOZE', .1]], supRange: 'close' };
+  return C;
+}
+
+// ------------------------------------------------------------------ ORBIT (drone commander)
+function mkOrbit() {
+  const WH = '#f2f0fa', WHD = '#a8a4c4', PK = '#ff5ad0', DK = '#2a2440', LN = '#3a3a5a';
+  const C = {
+    id: 'orbit', name: 'ORBIT', full: 'ORBIT-3 SURVEYOR', style: 'DRONE COMMANDER', energy: PK, color: '#8a3a9a',
+    bio: 'A SPACE-STATION SURVEY BOT THAT FELL TO EARTH WITH ITS THREE LITTLE DRONES. IT FIGHTS FROM FAR AWAY AND HATES GETTING CLOSE.',
+    quote: 'SCAN COMPLETE. RESULT: YOU LOSE.',
+    stats: { POWER: 3, SPEED: 3, RANGE: 5, EASE: 3 },
+    hp: 960, s: .96, walkF: 1.9, walkB: 1.9, jv: 7.2, jg: .38, jx: 2.4, fdash: [5, 14], bdash: [6, 14],
+    dim: { thigh: 19, shin: 19, torso: 25, uarm: 13, farm: 14, neck: 4, headR: 8, foot: 6 }, th: KTH,
+    hurt: { w: 28, h: 82, ch: 52 }, pushW: 26, throwRange: 40, cutPose: 'cast2',
+    cols: buildCols({ top: WH, ua: LN, fa: WH, fist: PK, thigh: LN, shin: WH, foot: DK }),
+    body: {
+      torso: [[-.16, 7, 7], [.1, 9, 9], [.5, 10, 10], [.86, 9, 9], [1.03, 6, 6]], torsoC: WH, neck: 2.6, neckC: LN,
+      ua: [{ c: LN, w: [[-.05, 3, 3], [1.05, 3, 3]] }],
+      fa: [{ c: WH, w: [[0, 4, 4], [1.02, 3.6, 3.6]], bands: [{ t: .85, c: PK, th: 1 }] }],
+      thigh: [{ c: LN, w: [[-.05, 3.4, 3.4], [1.05, 3.4, 3.4]] }],
+      shin: [{ c: WH, w: [[0, 4, 4], [.6, 5, 5], [1.03, 6, 6]], bands: [{ t: .3, c: PK, th: 1 }] }],
+      hand: { size: 6, c: PK, type: 'fist' }, foot: { len: 9, h: 4, c: DK, type: 'boot', trim: PK },
+      back: (f, J) => C.backDrones(f, J),
+    },
+    ribbons: [],
+    poses: {},
+    drawHead(cx, cy, fc) {
+      const blink = (frameCount % 120) < 5;
+      shapes(cx, cy, fc, [['o', 0, -1, 17, WH], [-1, -14, 2, 5, LN], ['o', 0, -15, 4, PK]]);
+      shapes(cx, cy, fc, [['o', 2, -1, 10, DK], ['o', 2, -1, blink ? 2 : 7, PK], ['o', 3, -2, 2, '#ffffff'], [-8, -1, 3, 1, WHD], [-5, -8, 5, 2, '#ffffff']], false);
+    },
+    torsoDetail(f, J) {
+      const T = TF(J);
+      const p = T.at(.65, 3); rect(p.x - 4, p.y - 3, 8, 6, DK); rect(p.x - 3, p.y - 2, 6, 1, PK); rect(p.x - 3, p.y, 4, 1, '#7ae0ff');
+      belt(f, J, 0, .1, DK, .5);
+    },
+    backDrones(f, J) {   // three little drones orbiting the head
+      if (f.ms && f.ms.noDrones) return;
+      const n = J.neck, t = frameCount * .06;
+      for (let i = 0; i < 3; i++) {
+        const a = t + i * 2.09, x = n.x + Math.cos(a) * 18, y = n.y - 10 + Math.sin(a) * 6;
+        if (Math.sin(a) > 0) continue;   // behind half only (front half drawn in armExtra)
+        drone(x, y, PK, .8);
+      }
+    },
+    drawWeapon(f, J, side) {
+      if (side !== 'near') return;
+      const n = J.neck, t = frameCount * .06;
+      if (!(f.ms && f.ms.noDrones)) for (let i = 0; i < 3; i++) { const a = t + i * 2.09; if (Math.sin(a) <= 0) continue; drone(n.x + Math.cos(a) * 18, n.y - 10 + Math.sin(a) * 6, PK, 1); }
+      if (f.state === 'attack' && f.move && f.move.pillar && f.mt >= 10 && f.mt <= 24) {
+        const x = J.wN.x + J.facing * 8, top = Math.max(0, J.wN.y - 160), wd = 10 + (frameCount % 3);
+        X.globalAlpha = .45; rect(x - wd, top, wd * 2, J.wN.y - top, PK); X.globalAlpha = 1;
+        rect(x - 4, top, 8, J.wN.y - top, '#ffd0f4'); rect(x - 1, top, 2, J.wN.y - top, '#ffffff');
+      }
+    },
+  };
+  Object.assign(C.poses, BASE_POSES, {
+    stance: P([0, 37], 2, [11, 0], [-11, 0], [12, -4], [14, -2]),
+    stance2: P([0, 37.8], 2, [11, 0], [-11, 0], [12, -2], [14, 0]),
+    cast1: P([-2, 37], -6, [11, 0], [-12, 0], [8, 2], [4, 6]),
+    cast2: P([3, 37], 10, [14, 0], [-11, 0], [10, -4], [28, 6]),
+    point: P([0, 37], 0, [11, 0], [-11, 0], [10, -6], [22, 20]),
+    pillar: P([0, 36], -8, [12, 0], [-11, 0], [8, -6], [10, 34]),
+    win: P([0, 38], 0, [10, 0], [-10, 0], [6, -10], [8, 30]),
+  });
+  C.normals = stdNormals(.95);
+  C.cmds = [];
+  const laser = H => ({
+    kind: 'special', name: 'LASER SHOT', dur: H ? 40 : 36, anim: [['cast1', 9], ['cast2', 999]], hits: [],
+    onFrame(f, t) {
+      if (t === 10) { spawnProj(f, { kind: 'bolt', x: f.x + f.facing * 32, y: 60, vx: f.facing * (H ? 7.5 : 5), w: 14, h: 10, dmg: 65, stun: 20, bstun: 15, chip: 14, hs: 9, spark: 'big', life: 200, col: C.energy, limit: 'olaser' }); Snd.play('proj'); }
+    },
+  });
+  const strike = H => ({
+    kind: 'special', name: 'DRONE STRIKE', dur: 40, anim: [['point', 40]], hits: [],
+    onFrame(f, t) {
+      if (t === 8) {
+        f.ms.noDrones = true;
+        spawnProj(f, { kind: 'drone', x: f.x + f.facing * 10, y: 96, vx: f.facing * 3, vy: .5, w: 18, h: 16, home: H ? 26 : 18, tx: clampX(f.opp.x + f.facing * 6), spd: 7, groundDie: true, dmg: 75, guard: 'high', stun: 20, bstun: 14, chip: 14, hs: 10, kd: 1, launch: [1, 5], juggle: 1, life: 120, col: C.energy, spark: 'big', limit: 'drone' });
+        Snd.play('special');
+      }
+    },
+  });
+  const warp = H => ({
+    kind: 'special', name: 'WARP', dur: 30, inv: [0, 18], invisible: [5, 15], anim: [['cast1', 30]], hits: [],
+    onFrame(f, t) {
+      const fx = () => { for (let i = 0; i < 12; i++) addP({ x: f.x + rnd(-12, 12), y: f.y + rnd(0, 80), vx: rnd(-1, 1), vy: rnd(-1, 1), t: 'glow', life: 14, s: 2, c: pick(['#ffffff', C.energy]) }); };
+      if (t === 4) { Snd.play('teleport'); fx(); }
+      if (t === 10) { f.x = clampX(H ? f.x - f.facing * 110 : f.opp.x + f.facing * 42); fx(); }
+    },
+  });
+  const pillar = H => ({
+    kind: 'special', name: 'PHOTON PILLAR', dur: 40, inv: [0, 8], pillar: true, superCancel: true, anim: [['cast1', 9], ['pillar', 999]],
+    hits: [0, 1, 2].map(k => HIT({ from: 10 + k * 5, to: 12 + k * 5, box: [0, 60, 30, 130], dmg: k === 2 ? 50 : 28, stun: 22, bstun: 14, juggle: 1, kd: k === 2 ? 1 : 0, launch: k === 2 ? [2, 6] : [.3, 5], hs: k === 2 ? 12 : 5, spark: k === 2 ? 'big' : 'small', sfx: k === 2 ? 'hhit' : 'lhit', chip: 10, col: C.energy })),
+    onFrame(f, t) { if (t === 10) Snd.play('special'); },
+  });
+  C.specials = [
+    { name: 'LASER SHOT', input: 'S', slot: 'n', ...LH(laser), cond: f => projCount(f, 'olaser') === 0, desc: 'FIRES A LASER BOLT FROM ITS HAND.' },
+    { name: 'DRONE STRIKE', input: '‚Üí + S', slot: 'f', ...LH(strike), cond: f => projCount(f, 'drone') === 0, desc: 'SENDS A DRONE UP AND OVER. IT DIVES AT THE FOE - BLOCK IT HIGH!' },
+    { name: 'WARP', input: '‚Üê + S', slot: 'b', ...LH(warp), desc: 'TELEPORTS BEHIND THE FOE. (HEAVY VERSION: WARPS AWAY INSTEAD.)' },
+    { name: 'PHOTON PILLAR', input: '‚Üì + S', slot: 'd', motion: 'dp', ...LH(pillar), desc: 'A 3-HIT LASER COLUMN STRAIGHT UP. ANTI-AIR.' },
+  ];
+  C.sup = {
+    kind: 'super', name: 'HYPER CANNON', cost: 100, dur: 56, inv: [0, 14], anim: [['cast1', 14], ['cast2', 42]], hits: [],
+    onFrame(f, t) {
+      if (t < 14) charge(f, C.energy);
+      if (t === 14) { spawnProj(f, { kind: 'beam', x: f.x + f.facing * 40, y: 60, vx: f.facing * 6, w: 50, h: 40, dmg: 48, hits: 6, hitCD: 4, stun: 22, bstun: 14, chip: 12, hs: 5, juggle: 1, kdLast: 1, power: 3, life: 120, col: C.energy, spark: 'big', super: true }); Snd.play('explode'); shake(6); }
+    },
+  };
+  C.ult = {
+    kind: 'super', name: 'DRONE ARMADA', cost: 300, dur: 100, inv: [0, 30], anim: [['pillar', 14], ['point', 999]], hits: [],
+    onFrame(f, t) {
+      if (t < 14) charge(f, C.energy);
+      if (t === 14) { msg('LAUNCH ALL DRONES', f.side, C.energy, 50); Snd.play('special'); }
+      if (t >= 16 && t <= 70 && (t - 16) % 6 === 0) {
+        const k = (t - 16) / 6, last = k === 9;
+        spawnProj(f, { kind: 'drone', x: clampX(f.opp.x + rnd(-70, 70)), y: 230, vx: 0, vy: 0, w: last ? 26 : 18, h: last ? 24 : 16, home: 6, tx: f.opp.x, spd: last ? 9 : 8, groundDie: true, dmg: last ? 90 : 32, stun: 24, bstun: 14, chip: 10, hs: last ? 14 : 6, kd: last ? 1 : 0, launch: last ? [2, 7] : [.3, 4], juggle: 1, life: 120, col: C.energy, spark: 'big', super: true, big: last });
+        Snd.play('proj');
+      }
+    },
+  };
+  C.supDesc = 'CHARGES UP AND FIRES A HUGE 6-HIT LASER BEAM.';
+  C.ultDesc = 'CALLS DOWN 10 DRONES FROM THE SKY THAT DIVE ONTO THE FOE ONE AFTER ANOTHER.';
+  C.extras = [['DRONES', 'PASSIVE', 'ITS 3 DRONES CIRCLE ITS HEAD. ONE FLIES OUT FOR DRONE STRIKE.']];
+  C.ai = { ender: ['LASER SHOT'], close: [['PHOTON PILLAR', .12], ['WARP', .08]], mid: [['LASER SHOT', .25], ['DRONE STRIKE', .15]], far: [['LASER SHOT', .35], ['DRONE STRIKE', .25]], supRange: 'far' };
+  return C;
+}
+function drone(x, y, col, k) {
+  rect(x - 6, y - 3, 12, 6, OUT); rect(x - 5, y - 2, 10, 4, '#e8e4f4'); rect(x - 2, y - 1, 4, 2, col);
+  rect(x - 8, y - 5, 5, 2, OUT); rect(x + 3, y - 5, 5, 2, OUT);
+  if (frameCount % 4 < 2) { rect(x - 9, y - 5, 7, 1, '#c8c8d8'); rect(x + 2, y - 5, 7, 1, '#c8c8d8'); }
+}
+
 // ------------------------------------------------------------------ KNOX (heavyweight boxer)
 function mkKnox() {
   const SK = '#7a4a2c', SKS = '#5a321c', HAIR = '#18100c', SHORT = '#c81e2e', TRIM = '#ffd23a', GLOVE = '#d82030', BOOT = '#f0f0f0';
@@ -2706,7 +3116,7 @@ function mkJinx() {
   return C;
 }
 
-const CHARS = [mkKai(), mkVex(), mkGrom(), mkNova(), mkBolt(), mkSolana(), mkZan(), mkTora(), mkKnox(), mkYuki(), mkJinx(), mkGizmo()];
+const CHARS = [mkKai(), mkVex(), mkGrom(), mkNova(), mkBolt(), mkSolana(), mkZan(), mkTora(), mkKnox(), mkYuki(), mkJinx(), mkGizmo(), mkVolta(), mkDozer(), mkOrbit()];
 // throws for everyone
 for (const C of CHARS) {
   C.thr = {
@@ -3592,6 +4002,12 @@ function drawProj(p, camX) {
       line(sx - ca * 12, sy - sa * 12 - 3, sx - ca * 22, sy - sa * 22 - 3, p.col, 1);
       break;
     }
+    case 'drone': {
+      const k = p.big ? 1.6 : 1.2;
+      X.globalAlpha = .35; disc(sx, sy, 14 * k + (fl % 3), p.col); X.globalAlpha = 1;
+      if (p.big) { drone(sx - 6, sy, p.col); drone(sx + 6, sy - 4, p.col); } drone(sx, sy + 2, p.col);
+      break;
+    }
     case 'quake': {
       for (let i = 0; i < 5; i++) {
         const hh = 6 + ((fl >> 1) + i * 3) % 4 * 3 + (i === 2 ? 6 : 0), x0 = sx - 13 + i * 5;
@@ -4263,8 +4679,8 @@ function drawMoveList() {
   rect(6, 4, W - 12, H - 8, OUT); rect(7, 5, W - 14, H - 10, '#151032'); rect(7, 5, W - 14, 30, shade(C.color, -.5));
   // tabs
   for (let i = 0; i < CHARS.length; i++) {
-    const tx = 198 + (i % 4) * 45, ty = 6 + (i >> 2) * 10, on = i === ml.idx;
-    rect(tx, ty, 43, 9, on ? CHARS[i].color : '#2a2448'); txt(CHARS[i].short || CHARS[i].name, tx + 22, ty + 1, { a: 'c', c: on ? '#ffffff' : '#8a84a8' });
+    const tx = W - 8 - 5 * 37 + (i % 5) * 37, ty = 6 + Math.floor(i / 5) * 10, on = i === ml.idx;
+    rect(tx, ty, 36, 9, on ? CHARS[i].color : '#2a2448'); txt(CHARS[i].short || CHARS[i].name, tx + 18, ty + 1, { a: 'c', c: on ? '#ffffff' : '#8a84a8' });
   }
   X.drawImage(portrait(C, 1), 0, 0, 22, 22, 10, 6, 44, 44);
   txt(C.full, 58, 10, { c: '#ffffff', sh: OUT });
@@ -4293,7 +4709,7 @@ function drawMoveList() {
 const TITLE_ITEMS = () => ['ARCADE  -  1P VS CPU', 'VERSUS  -  1P VS 2P', 'WATCH   -  CPU VS CPU', 'ONLINE  -  PARTY MODE', 'CPU LEVEL: ' + G.level, 'HOW TO PLAY'];
 let titleFighters = null;
 function makeShowFighters() {
-  const pairs = [[0, 2], [11, 4], [8, 1], [9, 6], [10, 5], [4, 7], [1, 3], [5, 6], [3, 0], [6, 2], [7, 1], [2, 4]], [a, b] = pairs[G.titlePair % pairs.length];
+  const pairs = [[0, 2], [11, 4], [8, 1], [9, 6], [10, 5], [4, 7], [1, 3], [5, 6], [3, 0], [6, 2], [7, 1], [2, 4], [12, 13], [14, 11], [13, 2], [12, 6], [14, 4]], [a, b] = pairs[G.titlePair % pairs.length];
   const f1 = new Fighter(CHARS[a], 0), f2 = new Fighter(CHARS[b], 1);
   f1.opp = f2; f2.opp = f1; f1.x = 52; f2.x = W - 52; f1.facing = 1; f2.facing = -1; f1.state = f2.state = 'stand';
   titleFighters = [f1, f2];
