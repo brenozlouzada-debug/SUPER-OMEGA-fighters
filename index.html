@@ -202,7 +202,7 @@ const FONT = {
   '_': [0, 0, 0, 0, 0, 0, 31], '[': [14, 8, 8, 8, 8, 8, 14], ']': [14, 2, 2, 2, 2, 2, 14], 'x': [0, 0, 17, 10, 4, 10, 17],
   '‚Üí': [0, 4, 2, 31, 2, 4, 0], '‚Üê': [0, 4, 8, 31, 8, 4, 0], '‚Üë': [4, 14, 21, 4, 4, 4, 4], '‚Üì': [4, 4, 4, 4, 21, 14, 4],
   '‚Üò': [0, 16, 8, 5, 3, 7, 0], '‚Üô': [0, 1, 2, 20, 24, 28, 0], '‚Üó': [0, 7, 3, 5, 8, 16, 0], '‚Üñ': [0, 28, 24, 20, 2, 1, 0],
-  '‚òÖ': [4, 4, 31, 14, 14, 27, 17], '‚ô™': [6, 5, 4, 4, 12, 28, 12], '‚ñ∂': [8, 12, 14, 15, 14, 12, 8], '‚óÄ': [2, 6, 14, 30, 14, 6, 2], '‚ñ≤': [0, 4, 4, 14, 14, 31, 0], '‚ñº': [0, 31, 14, 14, 4, 4, 0], '‚ô•': [0, 10, 31, 31, 14, 4, 0], '¬©': [14, 17, 23, 25, 23, 17, 14],
+  '‚òÖ': [4, 4, 31, 14, 14, 27, 17], '‚ô™': [6, 5, 4, 4, 12, 28, 12], '‚àû': [0, 0, 27, 21, 27, 0, 0], '‚ñ∂': [8, 12, 14, 15, 14, 12, 8], '‚óÄ': [2, 6, 14, 30, 14, 6, 2], '‚ñ≤': [0, 4, 4, 14, 14, 31, 0], '‚ñº': [0, 31, 14, 14, 4, 4, 0], '‚ô•': [0, 10, 31, 31, 14, 4, 0], '¬©': [14, 17, 23, 25, 23, 17, 14],
 };
 FONT[';'] = [0, 12, 12, 0, 12, 4, 8];
 const glyphCache = new Map();
@@ -4425,6 +4425,7 @@ function startMatch() {
   f1.opp = f2; f2.opp = f1;
   if (G.mode === 'watch') { f1.ai = new AI(f1, G.level); f2.ai = new AI(f2, G.level); }
   else if (G.mode === 'cpu' || G.p2cpu) f2.ai = new AI(f2, G.level);
+  G.infinite = G.mode === 'free';
   world.f = [f1, f2]; G.round = 1; G.stage = (G.stage + 1) % STAGES.length;
   startRound(); G.scene = 'fight'; Snd.startMusic('fight');
 }
@@ -4433,6 +4434,16 @@ function startRound() {
   a.reset(STAGE_W / 2 - 64, 1); b.reset(STAGE_W / 2 + 64, -1);
   Object.assign(world, { projs: [], hitstop: 0, freeze: null, shakeT: 0, dark: 0, msgs: [], combo: [null, null], cutin: null, slow: 0, ko: false, roundOver: false, firstHit: false, timer: 99, timerT: 0, excite: 0, camX: (STAGE_W - W) / 2 });
   parts.length = 0; G.phase = 'intro'; G.phaseT = 0; G.announce = null;
+}
+// FREE PLAY: nobody can be K.O.'d, health refills once a combo is over, meter is always full
+function freePlayTick(...fs) {
+  for (const f of fs) {
+    if (f.hp <= 0) f.hp = 1;
+    f.meter = 300;
+    const busy = f.combo > 0 || ['hurt', 'airHit', 'down', 'getup', 'locked', 'block'].includes(f.state);
+    f.freeT = busy ? 0 : (f.freeT || 0) + 1;
+    if (f.freeT > 45 && f.hp < f.maxHp) f.hp = Math.min(f.maxHp, f.hp + Math.ceil(f.maxHp / 40));
+  }
 }
 function announce(text, cols, life, s) { G.announce = { text, cols, t: 0, life, s: s || 4 }; }
 function roundTick() {
@@ -4447,6 +4458,7 @@ function roundTick() {
   }
   if (G.phase === 'fight') {
     if (!G.infinite && ++world.timerT >= 60) { world.timerT = 0; world.timer--; }
+    if (G.mode === 'free') freePlayTick(A, B);
     const koA = A.hp <= 0, koB = B.hp <= 0;
     if (koA || koB) {
       G.phase = 'ko'; G.phaseT = 0; world.roundOver = true; world.ko = true; world.slow = 60; world.flash = 6;
@@ -4706,7 +4718,7 @@ function drawMoveList() {
 // =====================================================================
 //  TITLE SCREEN
 // =====================================================================
-const TITLE_ITEMS = () => ['ARCADE  -  1P VS CPU', 'VERSUS  -  1P VS 2P', 'WATCH   -  CPU VS CPU', 'ONLINE  -  PARTY MODE', 'CPU LEVEL: ' + G.level, 'HOW TO PLAY'];
+const TITLE_ITEMS = () => ['ARCADE  -  1P VS CPU', 'VERSUS  -  1P VS 2P', 'WATCH   -  CPU VS CPU', 'FREE PLAY - NO CPU, ‚àû TIME', 'ONLINE  -  PARTY MODE', 'CPU LEVEL: ' + G.level, 'HOW TO PLAY'];
 let titleFighters = null;
 function makeShowFighters() {
   const pairs = [[0, 2], [11, 4], [8, 1], [9, 6], [10, 5], [4, 7], [1, 3], [5, 6], [3, 0], [6, 2], [7, 1], [2, 4], [12, 13], [14, 11], [13, 2], [12, 6], [14, 4]], [a, b] = pairs[G.titlePair % pairs.length];
@@ -4724,14 +4736,15 @@ function titleTick() {
   if (anyTapped(M_UP)) { G.menu = (G.menu + n - 1) % n; Snd.play('cursor'); }
   if (anyTapped(M_DOWN)) { G.menu = (G.menu + 1) % n; Snd.play('cursor'); }
   if (G.notice && --G.notice.t <= 0) G.notice = null;
-  if (G.menu === 4 && (anyTapped(M_LEFT) || anyTapped(M_RIGHT))) { G.level = LEVELS[(LEVELS.indexOf(G.level) + (anyTapped(M_LEFT) ? 2 : 1)) % 3]; Snd.play('cursor'); }
+  if (G.menu === 5 && (anyTapped(M_LEFT) || anyTapped(M_RIGHT))) { G.level = LEVELS[(LEVELS.indexOf(G.level) + (anyTapped(M_LEFT) ? 2 : 1)) % 3]; Snd.play('cursor'); }
   if (anyTapped(M_OK)) {
     Snd.play('confirm');
     if (G.menu === 0) { G.mode = 'cpu'; G.p2cpu = true; toSelect(); }
     else if (G.menu === 1) { G.mode = 'pvp'; G.p2cpu = false; toSelect(); }
     else if (G.menu === 2) { G.mode = 'watch'; G.p2cpu = true; toSelect(); }
-    else if (G.menu === 3) { G.scene = 'online'; G.t = 0; G.notice = null; netUI(true); }
-    else if (G.menu === 4) G.level = LEVELS[(LEVELS.indexOf(G.level) + 1) % 3];
+    else if (G.menu === 3) { G.mode = 'free'; G.p2cpu = false; toSelect(); }
+    else if (G.menu === 4) { G.scene = 'online'; G.t = 0; G.notice = null; netUI(true); }
+    else if (G.menu === 5) G.level = LEVELS[(LEVELS.indexOf(G.level) + 1) % 3];
     else { G.scene = 'howto'; G.t = 0; }
   }
 }
@@ -4755,11 +4768,11 @@ function renderTitle() {
   txt('RETRO ARCADE TOURNAMENT', W / 2, 78, { a: 'c', c: '#ff9ad0', sh: OUT });
   // menu
   const items = TITLE_ITEMS();
-  rect(104, 126, 176, 78, OUT); X.globalAlpha = .85; rect(105, 127, 174, 76, '#120a26'); X.globalAlpha = 1;
+  rect(98, 120, 188, 84, OUT); X.globalAlpha = .85; rect(99, 121, 186, 82, '#120a26'); X.globalAlpha = 1;
   items.forEach((s, i) => {
-    const on = i === G.menu, y = 131 + i * 12;
-    if (on) { rect(107, y - 2, 170, 11, '#3a1a6a'); txt('‚ñ∂', 110, y, { c: '#ffd23a' }); }
-    txt(i === 4 ? '‚óÄ ' + s + ' ‚ñ∂' : s, W / 2 + 4, y, { a: 'c', c: on ? '#ffffff' : i === 3 ? '#ff9ad0' : '#9a90c0' });
+    const on = i === G.menu, y = 124 + i * 11;
+    if (on) { rect(101, y - 2, 182, 10, '#3a1a6a'); txt('‚ñ∂', 104, y, { c: '#ffd23a' }); }
+    txt(i === 5 ? '‚óÄ ' + s + ' ‚ñ∂' : s, W / 2 + 4, y, { a: 'c', c: on ? '#ffffff' : i === 4 ? '#ff9ad0' : i === 3 ? '#7dff9a' : '#9a90c0' });
   });
   if (G.notice) { const w = textW(G.notice.text) + 16; rect(W / 2 - w / 2, 94, w, 15, OUT); rect(W / 2 - w / 2 + 1, 95, w - 2, 13, '#5a0a2a'); txt(G.notice.text, W / 2, 98, { a: 'c', c: '#ffffff' }); }
   if (G.t % 60 < 40) txt('INSERT COIN  -  PRESS ENTER', W / 2, 208, { a: 'c', c: '#ffd23a', sh: OUT });
@@ -4845,7 +4858,7 @@ function clickPick(s, side) {
 function selectTick() {
   G.t++;
   if (G.ml) { moveListTick(); return; }
-  if (anyTapped(['KeyC']) && G.mode !== 'watch') {
+  if (anyTapped(['KeyC']) && G.mode !== 'watch' && G.mode !== 'free') {
     G.mode = G.mode === 'pvp' ? 'cpu' : 'pvp'; G.p2cpu = G.mode === 'cpu'; Snd.play('confirm');
     G.sel[1].done = false;
   }
@@ -4878,7 +4891,7 @@ function selectTick() {
 function selLabel(side) {
   if (G.mode === 'online') return side === NET.me ? 'YOU' : 'RIVAL';
   if (side === 0) return G.mode === 'watch' ? 'CPU 1' : 'PLAYER 1';
-  return G.mode === 'pvp' ? 'PLAYER 2' : G.mode === 'watch' ? 'CPU 2' : 'CPU';
+  return G.mode === 'pvp' ? 'PLAYER 2' : G.mode === 'watch' ? 'CPU 2' : G.mode === 'free' ? 'PARTNER' : 'CPU';
 }
 function renderSelect() {
   drawSynthBG(G.t, '#0e0822', '#3a1a7a', 60);
@@ -4895,7 +4908,7 @@ function renderSelect() {
       const s = G.sel[side]; if (s.idx !== i) continue;
       const col = side ? '#ff4a5a' : '#3ab0ff', blink = s.done || frameCount % 20 < 14, bw = pw2 + 6;
       if (blink) { rect(x - 3, y - 3, bw, 2, col); rect(x - 3, y + 45, bw, 2, col); rect(x - 3, y - 3, 2, 50, col); rect(x + pw2 + 1, y - 3, 2, 50, col); }
-      const tag = G.mode === 'online' ? (side === NET.me ? 'YOU' : 'P' + (side + 1)) : side ? (G.mode === 'pvp' ? '2P' : 'CPU') : '1P';
+      const tag = G.mode === 'online' ? (side === NET.me ? 'YOU' : 'P' + (side + 1)) : side ? (G.mode === 'pvp' || G.mode === 'free' ? '2P' : 'CPU') : '1P';
       const tw = textW(tag) + 4, ty = side && G.sel[0].idx === i ? y + 45 : y - 4;
       rect(side ? x + pw2 + 2 - tw : x - 2, ty, tw, 9, col); txt(tag, side ? x + pw2 - tw / 2 : x + tw / 2 - 2, ty + 1, { a: 'c', c: '#ffffff' });
     }
@@ -4929,7 +4942,8 @@ function renderSelect() {
   } else {
     if (G.mode !== 'pvp') txt(G.sel[0].done && !G.sel[1].done ? 'P1: NOW CHOOSE YOUR OPPONENT' : 'MOVE: A/D OR CLICK   SELECT: F   BACK: V   MOVES: B', W / 2, 207, { a: 'c', c: '#ffd23a' });
     else txt('P1: WASD F=OK V=BACK B=MOVES   P2: ARROWS K=OK ,=BACK .=MOVES', W / 2, 207, { a: 'c', c: '#ffd23a' });
-    txt('C: TOGGLE 2P ' + (G.mode === 'pvp' ? 'HUMAN -> CPU' : 'CPU -> HUMAN') + '   CPU ' + G.level + '   ESC: TITLE', W / 2, 216, { a: 'c', c: '#8a84a8' });
+    if (G.mode === 'free') txt('FREE PLAY: NO CPU, NO TIMER, HEALTH REFILLS   ESC: TITLE', W / 2, 216, { a: 'c', c: '#7dff9a' });
+    else txt('C: TOGGLE 2P ' + (G.mode === 'pvp' ? 'HUMAN -> CPU' : 'CPU -> HUMAN') + '   CPU ' + G.level + '   ESC: TITLE', W / 2, 216, { a: 'c', c: '#8a84a8' });
   }
   if (G.ml) drawMoveList();
 }
