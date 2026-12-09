@@ -27,14 +27,35 @@
   #net button:hover{background:#5a2a9a;} #net button.big{padding:12px 18px;font-size:13px;}
   #net button.alt{background:#1a1a2a;box-shadow:0 0 0 1px #4a4a6a;}
   #nStatus{color:#ffd23a;min-height:18px;margin-top:6px;}
+  #nRoom{font:bold 40px/1.1 ui-monospace,Menlo,monospace;color:#7dff9a;letter-spacing:6px;text-align:center;background:#05030f;
+    border:2px solid #3a2a6a;padding:10px 4px;margin:4px 0 8px;user-select:all;}
+  #nCodeIn{width:100%;box-sizing:border-box;font:bold 34px/1.1 ui-monospace,Menlo,monospace;color:#7dff9a;letter-spacing:6px;text-align:center;
+    background:#05030f;border:2px solid #3a2a6a;padding:8px 4px;margin:4px 0 6px;outline:none;}
+  #nCodeIn:focus{border-color:#ff2a8a;}
+  #net button.link{background:none;border:none;box-shadow:none;color:#8a84a8;text-decoration:underline;padding:4px 0;font-size:11px;letter-spacing:0;}
 </style>
 </head>
 <body>
 <div id="wrap"><canvas id="c" width="384" height="224"></canvas><div id="scan"></div>
 <div id="net">
   <div id="nMain">
-    <p>Play a friend on another computer. No account or server: you swap two codes once (by chat, text, anything) and you are connected directly.</p>
-    <button id="nHost" class="big">HOST A MATCH</button><button id="nJoin" class="big">JOIN A MATCH</button>
+    <p>Play a friend on another computer. One of you hosts and gets an 8-digit room code; the other types it in. That's it.</p>
+    <button id="nHost" class="big">HOST A MATCH</button><button id="nJoin" class="big">JOIN A MATCH</button><br>
+    <button id="nManual" class="link">Code not connecting? Use manual invite codes instead</button>
+  </div>
+  <div id="nRoomBox" class="hide">
+    <h3>YOUR ROOM CODE</h3>
+    <div id="nRoom">--------</div>
+    <button id="nCopyRoom">COPY CODE</button><button id="nCopyLink">COPY JOIN LINK</button>
+    <p>Tell your friend this code. The match starts by itself as soon as they join.</p>
+  </div>
+  <div id="nCodeBox" class="hide">
+    <h3>TYPE YOUR FRIEND'S ROOM CODE</h3>
+    <input id="nCodeIn" inputmode="numeric" autocomplete="off" maxlength="9" placeholder="00000000">
+    <button id="nGo" class="big">JOIN</button>
+  </div>
+  <div id="nManualBox" class="hide">
+    <button id="nMHost">HOST (MANUAL)</button><button id="nMJoin">JOIN (MANUAL)</button>
   </div>
   <div id="nHostBox" class="hide">
     <h3>1. SEND THIS INVITE CODE TO YOUR FRIEND</h3>
@@ -4653,8 +4674,8 @@ function loop(now) {
 }
 // =====================================================================
 //  ONLINE PARTY MODE
-//  Peer-to-peer WebRTC data channel. Players swap an invite code and a
-//  reply code (no server, no account). Matches run in delay-based
+//  Peer-to-peer WebRTC data channel. Players connect with an 8-digit room code
+//  (or manual invite codes). Matches run in delay-based
 //  lockstep: both PCs simulate the exact same deterministic match and
 //  only exchange button presses, so there is nothing to cheat or drift.
 // =====================================================================
@@ -4736,9 +4757,77 @@ async function netJoin(code) {
   await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
   return packCode({ t: pc.localDescription.type, s: pc.localDescription.sdp });
 }
+// ---------- 8-digit room codes
+// A free public message relay (ntfy.sh) passes just two setup messages
+// between the players; after that the match is direct peer-to-peer.
+// Messages are not stored ("Cache: no"), so a room only exists while the
+// host is waiting on the room-code screen.
+const SIG_HOST = 'https://ntfy.sh/';
+const SIG_PRE = 'superomega-fighters-v1-';
+const SIG = { es: null, wait: null };
+function sigClose() {
+  if (SIG.wait) clearTimeout(SIG.wait); SIG.wait = null;
+  const es = SIG.es; SIG.es = null; if (es) { es.onmessage = es.onerror = null; try { es.close(); } catch (e) { } }
+}
+function sigOpen(topic, onMsg) {
+  sigClose();
+  return new Promise((res, rej) => {
+    const es = new EventSource(SIG_HOST + topic + '/sse'); SIG.es = es; let opened = false;
+    const to = setTimeout(() => { if (!opened) { sigClose(); rej(new Error('could not reach the matchmaking server')); } }, 9000);
+    es.onopen = () => { if (!opened) { opened = true; clearTimeout(to); res(); } };
+    es.onmessage = async e => {
+      let m; try { m = JSON.parse(e.data); } catch (err) { return; }
+      if (m.event !== 'message' || !m.message) return;
+      let d; try { d = JSON.parse(m.message); if (d.z) d.sdp = (await unpackCode(d.z)).s; } catch (err) { return; }
+      if (SIG.es === es) onMsg(d);
+    };
+    es.onerror = () => { };   // EventSource reconnects by itself
+  });
+}
+async function sigSend(topic, obj) {
+  if (obj.sdp) { obj.z = await packCode({ s: obj.sdp }); delete obj.sdp; }
+  const r = await fetch(SIG_HOST + topic, { method: 'POST', body: JSON.stringify(obj), headers: { Cache: 'no', Firebase: 'no' } });
+  if (!r.ok) throw new Error('matchmaking server said ' + r.status);
+}
+const fmtRoom = c => c.slice(0, 4) + ' ' + c.slice(4);
+async function netHostRoom(onCode) {
+  const code = String(10000000 + Math.floor(Math.random() * 90000000));
+  let busy = false;
+  await sigOpen(SIG_PRE + 'room-' + code, async m => {
+    if (m.k !== 'offer' || !m.sdp || !m.reply || busy || NET.status === 'open') return;
+    busy = true; netStatus('Your friend found the room! Connecting...');
+    try {
+      const pc = newPC(); NET.role = 'host'; NET.me = 0;
+      pc.ondatachannel = e => wireDC(e.channel);
+      await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp });
+      await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
+      await sigSend(m.reply, { k: 'answer', sdp: pc.localDescription.sdp });
+      setTimeout(() => { if (NET.status !== 'open' && NET.pc === pc) { busy = false; netStatus('Could not connect to your friend. Ask them to press JOIN again.'); } }, 15000);
+    } catch (e) { busy = false; netStatus('Connection failed: ' + e.message); }
+  });
+  onCode(code); return code;
+}
+async function netJoinRoom(code) {
+  code = String(code || '').replace(/\D/g, '');
+  if (code.length !== 8) throw new Error('room codes have 8 numbers');
+  const reply = SIG_PRE + 'guest-' + Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+  let done;
+  const result = new Promise((res, rej) => { done = { res, rej }; });
+  await sigOpen(reply, async m => {
+    if (m.k === 'answer' && m.sdp && NET.pc) {
+      try { await NET.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); done.res(); } catch (e) { done.rej(e); }
+    }
+  });
+  const pc = newPC(); NET.role = 'guest'; NET.me = 1;
+  wireDC(pc.createDataChannel('so', { ordered: true }));
+  await pc.setLocalDescription(await pc.createOffer()); await gathered(pc);
+  await sigSend(SIG_PRE + 'room-' + code, { k: 'offer', reply, sdp: pc.localDescription.sdp });
+  SIG.wait = setTimeout(() => done.rej(new Error('NOROOM')), 10000);
+  try { await result; } finally { if (SIG.wait) clearTimeout(SIG.wait); SIG.wait = null; }
+}
 function send(o) { if (NET.dc && NET.dc.readyState === 'open') NET.dc.send(JSON.stringify(o)); }
 function netOpened() {
-  netUI(false); bgTicker(true);
+  sigClose(); netUI(false); bgTicker(true);
   G.mode = 'online'; G.p2cpu = false; NET.gen = 0; NET.rsel = null; NET.id = 0;
   netEnterSelect(); Snd.play('confirm'); Snd.startMusic('menu');
   NET.pinger = setInterval(() => send({ t: 'ping', ts: performance.now() }), 1000);
@@ -4898,27 +4987,51 @@ function netStatus(t) { $id('nStatus').textContent = t; }
 function netUI(on) {
   $id('net').classList.toggle('on', on);
   if (!on) return;
-  $id('nMain').classList.remove('hide'); $id('nHostBox').classList.add('hide'); $id('nJoinBox').classList.add('hide');
-  for (const i of ['nOffer', 'nAnswerIn', 'nOfferIn', 'nAnswer']) $id(i).value = '';
+  netShow('nMain');
+  for (const i of ['nOffer', 'nAnswerIn', 'nOfferIn', 'nAnswer', 'nCodeIn']) $id(i).value = '';
+  $id('nRoom').textContent = '--------';
   netStatus(window.RTCPeerConnection ? '' : 'This browser does not support peer-to-peer connections.');
 }
-function netCopy(id) {
-  const t = $id(id); if (!t.value) return;
-  t.select();
-  const ok = () => netStatus('Copied! Paste it to your friend in any chat app.');
-  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t.value).then(ok, () => { document.execCommand('copy'); ok(); });
-  else { document.execCommand('copy'); ok(); }
+const NET_BOXES = ['nMain', 'nRoomBox', 'nCodeBox', 'nManualBox', 'nHostBox', 'nJoinBox'];
+function netShow(...ids) { for (const b of NET_BOXES) $id(b).classList.toggle('hide', !ids.includes(b)); }
+function copyText(v, okMsg) {
+  const ok = () => netStatus(okMsg || 'Copied! Paste it to your friend in any chat app.');
+  const old = () => { const t = document.createElement('textarea'); t.value = v; $id('net').appendChild(t); t.select(); try { document.execCommand('copy'); } catch (e) { } t.remove(); ok(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(ok, old); else old();
 }
-function netLobbyBack() { netReset(); netUI(false); G.scene = 'title'; Snd.play('back'); }
+function netCopy(id) { const t = $id(id); if (t.value) { t.select(); copyText(t.value); } }
+let roomCode = '';
+function netLobbyBack() { sigClose(); netReset(); netUI(false); G.scene = 'title'; Snd.play('back'); }
+async function netDoJoin() {
+  const v = $id('nCodeIn').value;
+  try { netStatus('Looking for room ' + fmtRoom(v.replace(/\D/g, '').padEnd(8, '-')) + '...'); await netJoinRoom(v); netStatus('Found it! Connecting... (this can take a few seconds)'); }
+  catch (e) {
+    sigClose(); netReset();
+    netStatus(e.message === 'NOROOM' ? 'No match with that code. Check the numbers, and that your friend is still on the room-code screen.'
+      : /8 numbers/.test(e.message) ? 'Room codes have 8 numbers.' : 'Could not join: ' + e.message + ' ' + NET_HINT);
+  }
+}
 function initNetUI() {
   $id('nBack').onclick = netLobbyBack;
   $id('net').addEventListener('keydown', e => { if (e.code === 'Escape') netLobbyBack(); });
   $id('nHost').onclick = async () => {
-    $id('nMain').classList.add('hide'); $id('nHostBox').classList.remove('hide'); netStatus('Creating your invite code...');
+    netShow('nRoomBox'); netStatus('Getting a room code...');
+    try { await netHostRoom(c => { roomCode = c; $id('nRoom').textContent = fmtRoom(c); netStatus('Waiting for your friend to join...'); }); }
+    catch (e) { netStatus('Could not create a room: ' + e.message + '. Try again, or use manual invite codes. ' + NET_HINT); }
+  };
+  $id('nJoin').onclick = () => { netShow('nCodeBox'); netStatus('Type the 8 numbers your friend sees, then press JOIN.'); $id('nCodeIn').focus(); };
+  $id('nGo').onclick = netDoJoin;
+  $id('nCodeIn').addEventListener('keydown', e => { if (e.code === 'Enter' || e.code === 'NumpadEnter') netDoJoin(); });
+  $id('nCodeIn').addEventListener('input', e => { const d = e.target.value.replace(/\D/g, '').slice(0, 8); e.target.value = d.length > 4 ? fmtRoom(d) : d; });
+  $id('nCopyRoom').onclick = () => { if (roomCode) copyText(roomCode, 'Code copied! Send it to your friend.'); };
+  $id('nCopyLink').onclick = () => { if (roomCode) copyText(location.href.split('#')[0] + '#join=' + roomCode, 'Link copied! When your friend opens it, they join automatically.'); };
+  $id('nManual').onclick = () => { netShow('nManualBox'); netStatus('Manual mode: you swap two long codes instead of one short one.'); };
+  $id('nMHost').onclick = async () => {
+    netShow('nHostBox'); netStatus('Creating your invite code...');
     try { $id('nOffer').value = await netHost(); netStatus('Invite ready! Copy it and send it to your friend, then wait for their reply code.'); }
     catch (e) { netStatus('Could not create an invite: ' + e.message + ' ' + NET_HINT); }
   };
-  $id('nJoin').onclick = () => { $id('nMain').classList.add('hide'); $id('nJoinBox').classList.remove('hide'); netStatus("Paste your friend's invite code, then press CREATE REPLY."); $id('nOfferIn').focus(); };
+  $id('nMJoin').onclick = () => { netShow('nJoinBox'); netStatus("Paste your friend's invite code, then press CREATE REPLY."); $id('nOfferIn').focus(); };
   $id('nCopyOffer').onclick = () => netCopy('nOffer');
   $id('nCopyAnswer').onclick = () => netCopy('nAnswer');
   $id('nConnect').onclick = async () => {
@@ -4937,6 +5050,11 @@ function renderOnlineBG() {
 }
 
 initNetUI();
+(function autoJoin() {
+  const m = /join=(\d{8})/.exec(location.hash); if (!m) return;
+  history.replaceState(null, '', location.href.split('#')[0]);
+  G.scene = 'online'; G.t = 0; netUI(true); netShow('nCodeBox'); $id('nCodeIn').value = fmtRoom(m[1]); netDoJoin();
+})();
 STAGES = [mkRooftop(), mkMarket()];
 requestAnimationFrame(loop);
 </script>
