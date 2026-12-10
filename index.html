@@ -3116,7 +3116,302 @@ function mkJinx() {
   return C;
 }
 
-const CHARS = [mkKai(), mkVex(), mkGrom(), mkNova(), mkBolt(), mkSolana(), mkZan(), mkTora(), mkKnox(), mkYuki(), mkJinx(), mkGizmo(), mkVolta(), mkDozer(), mkOrbit()];
+// =====================================================================
+//  SECRET DEV FIGHTERS (unlocked by typing 44444 in the online JOIN box)
+// =====================================================================
+// ------------------------------------------------------------------ TITAN-X (every robot in one tank)
+function mkTitan() {
+  const GM = '#5a6276', GMD = '#343a4a', DK = '#1e222c', RD = '#e02a3a', RDD = '#8a1420', YL = '#ffe83a';
+  const C = {
+    id: 'titan', name: 'TITAN-X', short: 'TITAN', full: 'TITAN-X OMNI-MECH', style: 'ALL-ROBOT ARSENAL', energy: YL, color: '#8a1a2a', dev: true,
+    bio: 'A SECRET DEV PROTOTYPE BUILT FROM EVERY ROBOT. MISSILES, DRONES, LIGHTNING AND TANK ARMOR. VERY SLOW. VERY SCARY.',
+    quote: 'ALL SYSTEMS ONLINE. ALL OF THEM.',
+    stats: { POWER: 5, SPEED: 1, RANGE: 5, EASE: 4 },
+    hp: 1500, s: 1.2, walkF: 1.05, walkB: .95, jv: 6.3, jg: .44, jx: 1.9, fdash: [4, 20], bdash: [3.6, 22], dmgTaken: .8,
+    dim: { thigh: 20, shin: 20, torso: 28, uarm: 15, farm: 16, neck: 2, headR: 8, foot: 8 }, th: { ua: 7, fa: 8, fist: 8, thigh: 9, shin: 9, foot: 5, waist: 16, chest: 21 },
+    hurt: { w: 36, h: 90, ch: 60 }, pushW: 34, throwRange: 46, portraitY: 12, cutPose: 'rp2',
+    cols: buildCols({ top: GM, ua: DK, fa: RD, fist: GMD, thigh: DK, shin: GM, foot: GMD }),
+    body: {
+      torso: [[-.16, 9.5, 9.5], [.1, 10.5, 10.5], [.5, 12, 11.5], [.9, 13.5, 12.5], [1.04, 10, 10]], torsoC: GM, neck: 4, neckC: DK,
+      ua: [{ c: DK, w: [[-.05, 4.8, 4.8], [1.05, 4.6, 4.6]], bands: [.3, .6].map(t => ({ t, c: GMD })) }],
+      fa: [{ c: RD, w: [[0, 5.6, 5.6], [.5, 6.4, 6.4], [1.02, 7, 7]], square: true, bands: [{ t: .2, c: RDD, th: 2 }, { t: .7, c: RDD }], studs: [.45, .85] }],
+      thigh: [{ c: DK, w: [[-.05, 5.4, 5.4], [1.05, 5, 5]], bands: [.3, .6].map(t => ({ t, c: GMD })) }],
+      shin: [{ c: GM, w: [[0, 6.6, 6.6], [.6, 7.6, 7.6], [1.03, 8.4, 8.4]], square: true, bands: [{ t: .15, c: RD, th: 2 }, { t: .55, c: DK, th: 1 }, { t: .8, c: YL, th: 1 }] }],
+      hand: { size: 10, c: GMD, type: 'fist' }, foot: { len: 13, h: 6, c: GMD, type: 'boot', trim: RD },
+      armExtra(f, J, far, s) {    // big shoulder pauldron
+        const c = T3(GM, far), d = far ? 15 : 17;
+        disc(s.x, s.y - 1, d + 2, OUT); disc(s.x, s.y - 1, d, c.s); disc(s.x - J.facing * .5, s.y - 2, d - 3, c.b);
+        rect(s.x - 3 + J.facing, s.y - 7, 5, 2, RD); rect(s.x - 1, s.y, 2, 2, YL);
+      },
+      back: (f, J) => C.backGear(f, J),
+    },
+    ribbons: [],
+    poses: {},
+    drawHead(cx, cy, fc) {
+      const blink = (frameCount >> 2) % 40 === 0;
+      shapes(cx, cy, fc, [[-9, -10, 18, 16, GM], [-11, -5, 3, 8, RD], [-7, 5, 15, 4, GMD], [-1, -15, 2, 6, DK], ['o', 0, -16, 4, YL], [-6, -13, 3, 4, RD], [4, -13, 3, 4, RD]]);
+      shapes(cx, cy, fc, [[-9, -10, 18, 2, shade(GM, .3)], [-2, -5, 11, 5, OUT], [-1, -4, 9, 3, blink ? '#601010' : RD], [5, -4, 2, 1, '#ffd0c0'],
+        [0, 2, 8, 1, DK], [0, 4, 8, 1, DK], [-9, -2, 1, 3, YL], [-6, -7, 3, 1, GMD]], false);
+    },
+    torsoDetail(f, J) {
+      const T = TF(J), P2 = (t, o) => { const p = T.at(t, o); return [p.x, p.y]; };
+      poly([P2(.96, 11), P2(.6, 10), P2(.55, -2), P2(.96, -3)], shade(GM, .14));
+      oPoly([P2(.9, -9), P2(.9, -5), P2(.45, 9), P2(.45, 5)], RD);     // red X stripes
+      oPoly([P2(.9, 9), P2(.9, 5), P2(.45, -9), P2(.45, -5)], RDD);
+      const c = T.at(.74, 3.5), pulse = 6 + ((frameCount >> 3) % 2);
+      disc(c.x, c.y, 12, OUT); disc(c.x, c.y, 10, DK); disc(c.x, c.y, pulse, YL); rect(c.x - 1, c.y - 1, 2, 2, '#ffffff');
+      belt(f, J, 0, .16, DK, .8);
+      for (let i = -2; i <= 2; i++) { const p = T.at(.08, i * 3.6); rect(p.x - 1, p.y - 2, 2, 4, i % 2 ? YL : '#1a1d26'); }
+    },
+    backGear(f, J) {   // missile pod on the back + the far drone
+      const n = J.neck, fc = J.facing, x = n.x - fc * 12, y = n.y - 4;
+      rect(x - 7, y - 12, 14, 14, OUT); rect(x - 6, y - 11, 12, 12, GMD);
+      for (let i = 0; i < 3; i++) { rect(x - 5 + i * 4, y - 15, 3, 4, OUT); rect(x - 4 + i * 4, y - 14, 1, 3, RD); }
+      if (!C.droneOut(f)) { const a = frameCount * .07; if (Math.sin(a) <= 0) drone(n.x + Math.cos(a) * 22, n.y - 18 + Math.sin(a) * 6, YL); }
+    },
+    droneOut: f => f.state === 'attack' && f.move && f.move.dronesOut,
+    drawWeapon(f, J, side) {
+      if (side !== 'near') return;
+      const n = J.neck, a = frameCount * .07;
+      if (!C.droneOut(f) && Math.sin(a) > 0) drone(n.x + Math.cos(a) * 22, n.y - 18 + Math.sin(a) * 6, YL);
+      if (f.state !== 'attack' || !f.move) return;
+      const fc = J.facing, w = J.wN, t = f.mt;
+      if (f.move.tank && t >= 12 && t <= 38 && !f.ms.stop) for (let i = 0; i < 2; i++) zap(w.x, w.y, w.x + fc * rnd(10, 26), w.y + rnd(-20, 20), YL, 4);
+      if (f.move.tesla && t >= 4 && t < 20) for (let i = 0; i < 3; i++) { const ang = rnd(0, 6.28); zap(J.hip.x, J.hip.y - 30, J.hip.x + Math.cos(ang) * 40, J.hip.y - 30 + Math.sin(ang) * 46, YL, 5); }
+    },
+  };
+  Object.assign(C.poses, BASE_POSES, {
+    stance: P([0, 35], 6, [14, 0], [-13, 0], [16, -8], [10, -12]),
+    stance2: P([0, 34.4], 7, [14, 0], [-13, 0], [16, -9], [10, -13]),
+    crouch: P([0, 22], 12, [15, 0], [-12, 0], [14, -8], [10, -12]),
+    rp1: P([-3, 35], -8, [13, 0], [-13, 0], [12, -6], [-10, -6]),
+    rp2: P([4, 34], 12, [15, 0], [-13, 0], [6, -10], [31, 0]),
+    salvo: P([0, 32], -8, [14, 0], [-12, 0], [6, 14], [10, 16]),
+    doze: P([3, 30], 30, [18, 0], [-18, 4], [20, -4], [20, -10]),
+    shock: P([0, 37], 0, [14, 0], [-14, 0], [-10, 20], [12, 22]),
+    win: P([0, 36], 0, [12, 0], [-12, 0], [10, 26], [-14, 8]),
+    intro: P([0, 35], 0, [12, 0], [-12, 0], [14, -12], [10, -14]),
+  });
+  // slow, huge damage, and standing heavies absorb one hit
+  C.normals = stdNormals(1.3, {
+    slp: { st: 5 }, slk: { st: 6 },
+    shp: { st: 11, ac: 4, rc: 20, box: [12, 50, 50, 16], p1: 'rp1', p2: 'rp2', x: { armor: [2, 11] } },
+    shk: { st: 12, rc: 21, x: { armor: [2, 12] } },
+    chp: { st: 9 }, chk: { st: 10 },
+  });
+  C.cmds = [];
+  const fist = H => ({
+    kind: 'special', name: 'ROCKET FIST', dur: H ? 46 : 42, anim: [['rp1', 12], ['rp2', 999]], hits: [],
+    onFrame(f, t) {
+      if (t === 12) {
+        spawnProj(f, { kind: 'rfist', x: f.x + f.facing * 40, y: 66, vx: f.facing * (H ? 8.5 : 6.5), w: 22, h: 14, dmg: H ? 100 : 90, stun: 22, bstun: 16, chip: 18, hs: 12, kd: H ? 1 : 0, launch: [2, 4], spark: 'big', sfx: 'hhit', life: 80, col: RD, limit: 'tfist' });
+        Snd.play('proj'); f.ms.noHand = true; shake(2);
+      }
+    },
+  });
+  const tank = H => {
+    const end = H ? 38 : 30;
+    return {
+      kind: 'special', name: 'THUNDER TANK', dur: end + 20, armor: [2, end], tank: true, anim: [['crouch', 12], ['doze', 999]],
+      hits: [HIT({ from: 12, to: end, box: [8, 8, 46, 72], dmg: H ? 130 : 110, stun: 24, bstun: 16, kd: 1, launch: [4, 5], chip: 24, hs: 14, spark: 'big', sfx: 'hhit', push: 4, col: C.energy })],
+      onFrame(f, t) {
+        if (t === 12) Snd.play('dash');
+        if (t >= 12 && t <= end && !f.ms.stop) { f.fwd(H ? 6.5 : 5.5); if (t % 2 === 0) dust(f.x - f.facing * 16, 0, 1, -f.facing); }
+        else f.vx *= .75;
+      },
+      onHit(f) { f.ms.stop = true; f.vx *= .2; },
+    };
+  };
+  const strike = H => ({
+    kind: 'special', name: 'AIR STRIKE', dur: 52, dronesOut: true, anim: [['crouch', 8], ['salvo', 44]], hits: [],
+    onFrame(f, t) {
+      if (t === 10 || t === 16 || t === 22) {
+        const k = (t - 10) / 6;
+        spawnProj(f, { kind: 'missile', x: f.x - f.facing * 10, y: 108, vx: f.facing * (1 + k * .6), vy: 6, grav: .4, home: 20, tx: f.opp.x + (k - 1) * 22, spd: 7, w: 12, h: 12, dmg: 45, stun: 18, bstun: 12, chip: 8, hs: 8, spark: 'big', sfx: 'hhit', life: 120, groundDie: true, col: RD, limit: 'tstrike', fromOwner: true });
+        Snd.play('proj');
+      }
+      if (t === 28) {
+        spawnProj(f, { kind: 'drone', x: f.x + f.facing * 10, y: 112, vx: f.facing * 3, vy: .5, w: 18, h: 16, home: H ? 26 : 18, tx: clampX(f.opp.x + f.facing * 6), spd: 7, groundDie: true, dmg: 70, guard: 'high', stun: 20, bstun: 14, chip: 14, hs: 10, kd: 1, launch: [1, 5], juggle: 1, life: 120, col: YL, spark: 'big', limit: 'tstrike' });
+        Snd.play('special');
+      }
+    },
+  });
+  const tesla = H => ({
+    kind: 'special', name: 'TESLA OVERLOAD', dur: H ? 46 : 40, inv: [0, H ? 12 : 8], superCancel: true, tesla: true, anim: [['crouch', 4], ['shock', 999]],
+    hits: [
+      HIT({ from: 5, to: 9, box: [-30, 16, 60, 90], dmg: 55, stun: 22, bstun: 14, juggle: 1, kd: 1, launch: [1, 5.5], hs: 8, spark: 'big', col: C.energy }),
+      HIT({ from: 13, to: 18, box: [-36, 16, 72, 100], dmg: H ? 95 : 80, stun: 22, bstun: 14, kd: 1, launch: [2.4, 7.5], juggle: 1, hs: 14, spark: 'big', sfx: 'hhit', col: C.energy, chip: 16 }),
+    ],
+    onFrame(f, t) {
+      if (t === 5) { Snd.play('special'); shake(3); }
+      if (t >= 4 && t < 20) for (let i = 0; i < 3; i++) { const a = rnd(0, 6.28), r = rnd(16, 40); addP({ x: f.x + Math.cos(a) * r, y: f.y + 54 + Math.sin(a) * r * 1.3, vx: -Math.sin(a) * 3, vy: Math.cos(a) * 3, life: 6, c: pick([C.energy, '#ffffff', RD]), s: 1, t: 'streak' }); }
+    },
+  });
+  C.specials = [
+    { name: 'ROCKET FIST', input: 'S', slot: 'n', ...LH(fist), cond: f => projCount(f, 'tfist') === 0, desc: 'FIRES A GIANT ROCKET FIST. HEAVY VERSION IS FASTER AND KNOCKS DOWN.' },
+    { name: 'THUNDER TANK', input: '‚Üí + S', slot: 'f', ...LH(tank), desc: 'ELECTRIFIED TANK CHARGE. ARMORED: PLOWS THROUGH ONE HIT.' },
+    { name: 'AIR STRIKE', input: '‚Üê + S', slot: 'b', ...LH(strike), cond: f => projCount(f, 'tstrike') === 0, desc: '3 MISSILES RAIN DOWN, THEN A DRONE DIVES IN. BLOCK THE DRONE HIGH!' },
+    { name: 'TESLA OVERLOAD', input: '‚Üì + S', slot: 'd', motion: 'dp', ...LH(tesla), desc: 'HUGE ELECTRIC BURST ALL AROUND. INVINCIBLE ANTI-AIR.' },
+  ];
+  C.sup = {
+    kind: 'super', name: 'GIGA RAILGUN', cost: 100, dur: 80, inv: [0, 16], anim: [['rp1', 16], ['rp2', 64]], hits: [],
+    onFrame(f, t) {
+      if (t < 16) charge(f, C.energy);
+      if (t === 16) { spawnProj(f, { kind: 'beam', x: f.x + f.facing * 48, y: 64, vx: f.facing * 8, w: 58, h: 46, dmg: 52, hits: 7, hitCD: 4, stun: 22, bstun: 14, chip: 12, hs: 5, juggle: 1, kdLast: 1, power: 3, life: 110, col: C.energy, spark: 'big', super: true }); Snd.play('explode'); shake(8); }
+    },
+  };
+  C.ult = {
+    kind: 'super', name: 'TOTAL WAR', cost: 300, dur: 130, inv: [0, 40], dronesOut: true, anim: [['shock', 16], ['salvo', 50], ['rp1', 12], ['rp2', 999]], hits: [],
+    onFrame(f, t) {
+      if (t < 16) charge(f, C.energy);
+      if (t === 16) { msg('TOTAL WAR MODE', f.side, RD, 50); Snd.play('special'); shake(6); }
+      if (t >= 18 && t <= 58 && (t - 18) % 8 === 0) {   // 6 missiles
+        addP({ x: f.x - f.facing * 14, y: f.y + 110, vy: 3, life: 12, s: 4, c: pick(['#ffd23a', '#ff7a1a', '#c8c8c8']), t: 'puff', drag: .9 });
+        spawnProj(f, { kind: 'missile', x: clampX(f.opp.x + rnd(-40, 40)), y: 240, vx: 0, vy: -3, home: 4, tx: f.opp.x, track: true, toff: rnd(-6, 6), spd: 9, w: 14, h: 14, dmg: 52, stun: 24, bstun: 14, chip: 8, hs: 6, juggle: 1, launch: [.3, 3], spark: 'big', sfx: 'hhit', life: 120, groundDie: true, col: RD, fromOwner: true, super: true });
+        Snd.play('proj');
+      }
+      if (t >= 22 && t <= 62 && (t - 22) % 10 === 0) {   // 5 drones dive from the sky
+        spawnProj(f, { kind: 'drone', x: clampX(f.opp.x + rnd(-60, 60)), y: 230, vx: 0, vy: 0, w: 18, h: 16, home: 6, tx: f.opp.x, track: true, spd: 8, groundDie: true, dmg: 52, stun: 24, bstun: 14, chip: 8, hs: 6, juggle: 1, launch: [.3, 4], life: 120, col: YL, spark: 'big', super: true });
+      }
+      if (t === 80) {   // finisher: lightning railgun
+        spawnProj(f, { kind: 'beam', x: f.x + f.facing * 50, y: 64, vx: f.facing * 8, w: 64, h: 52, dmg: 62, hits: 7, hitCD: 4, stun: 24, bstun: 14, chip: 12, hs: 5, juggle: 1, kdLast: 1, power: 3, life: 120, col: C.energy, spark: 'big', super: true });
+        Snd.play('explode'); shake(12); world.flash = 6;
+      }
+    },
+  };
+  C.supDesc = 'CHARGES THE CHEST REACTOR AND FIRES A HUGE 7-HIT LIGHTNING RAILGUN.';
+  C.ultDesc = '6 MISSILES, 5 DIVING DRONES, THEN A GIANT RAILGUN. EVERY WEAPON AT ONCE.';
+  C.extras = [['TANK ARMOR', 'PASSIVE', 'HUGE HEALTH AND TAKES 20% LESS DAMAGE. STANDING HEAVIES ABSORB ONE HIT.'], ['DEV FIGHTER', 'SECRET', 'UNLOCKED WITH THE CODE 44444.']];
+  C.ai = { ender: ['THUNDER TANK'], close: [['TESLA OVERLOAD', .12], ['THUNDER TANK', .05]], mid: [['ROCKET FIST', .25], ['THUNDER TANK', .12], ['AIR STRIKE', .1]], far: [['ROCKET FIST', .3], ['AIR STRIKE', .25]], supRange: 'far' };
+  return C;
+}
+
+// ------------------------------------------------------------------ OMEGA (master of every human style)
+function mkOmega() {
+  const SK = '#d89a6a', SKS = '#a86a40', GI = '#24202e', GIS = '#3a3448', GOLD = '#ffd23a', CR = '#c8203a', PANT = '#4a1424', HAIR = '#16121e';
+  const HUES = ['#7fd8ff', '#b85aff', '#ff8a2a', '#ff5ad0', '#ffd23a', '#8ae8ff', '#ff3a3a', '#7dff9a'];
+  const C = {
+    id: 'omega', name: 'OMEGA', full: 'OMEGA THE ENDLESS', style: 'ALL STYLES MASTERED', energy: GOLD, color: '#7a5a1a', dev: true,
+    bio: 'A SECRET DEV FIGHTER WHO COPIED THE MOVES OF EVERY HUMAN WARRIOR. SPIRIT FIRE, SHADOW BLADES, FROZEN METEORS. NO WEAKNESS.',
+    quote: 'I HAVE SEEN EVERY STYLE. YOURS WAS THE EASIEST.',
+    stats: { POWER: 5, SPEED: 4, RANGE: 4, EASE: 4 },
+    hp: 1150, s: 1.02, walkF: 2.5, walkB: 2.1, jv: 7.7, jg: .38, jx: 2.8, fdash: [6.6, 14], bdash: [6, 16],
+    dim: { thigh: 21, shin: 21, torso: 27, uarm: 15, farm: 15, neck: 3, headR: 7, foot: 6 },
+    th: { ua: 6, fa: 5, fist: 6, thigh: 8, shin: 7, foot: 4, waist: 14, chest: 18 },
+    hurt: { w: 26, h: 80, ch: 54 }, pushW: 24, throwRange: 40, cutPose: 'fb2',
+    cols: buildCols({ top: GI, ua: GI, fa: SK, fist: GOLD, thigh: PANT, shin: PANT, foot: SK }),
+    body: {
+      torso: [[-.16, 7, 8], [.05, 7, 8.5], [.25, 6.5, 7.2], [.5, 7.8, 7.2], [.72, 9.8, 8.2], [.88, 9.8, 8.8], [1.03, 5, 5]], torsoC: GI, neck: 5, neckC: SK,
+      ua: [{ c: GI, w: [[-.05, 4.8, 4.8], [.4, 4.6, 4.4], [.8, 5, 4.8], [1.08, 5.8, 5.6]], bands: [{ t: 1.02, c: GOLD, th: 1 }] }],
+      fa: [{ c: SK, w: [[0, 3.6, 3.5], [.28, 4, 3.3], [.7, 2.9, 2.7], [1, 2.5, 2.5]] }, { c: GOLD, w: [[.76, 3, 2.9], [1.02, 2.9, 2.9]], square: true, bands: [{ t: .88, c: '#b8862a' }] }],
+      thigh: [{ c: PANT, w: [[-.05, 5.8, 6.4], [.45, 6, 6.6], [.85, 5.4, 5.6], [1.06, 5, 5.2]], bands: [{ t: .5, c: '#2e0a16', k: .6 }] }],
+      shin: [{ c: SK, w: [[.8, 2.7, 2.7], [1.04, 2.5, 2.5]] }, { c: PANT, w: [[0, 5, 5], [.5, 5, 5.2], [.8, 5.4, 5.6], [.88, 5.4, 5.6]], square: true, bands: [{ t: .86, c: GOLD }] }],
+      hand: { size: 7, c: GOLD, type: 'fist' }, foot: { len: 8, h: 3, c: SK, type: 'bare' },
+    },
+    ribbons: [{ anchor: 'head', off: [-7, -4], n: 8, seg: 3.4, w0: 3, w1: 2, c: CR, drift: .5 }],
+    poses: {},
+    drawHead(cx, cy, fc) {
+      shapes(cx, cy, fc, [
+        ['o', 0, 0, 14, SK], [1, 2, 6, 5, SK],
+        [-9, -6, 4, 10, HAIR], [-8, -9, 14, 5, HAIR], [-11, -13, 4, 5, HAIR], [-7, -15, 4, 6, HAIR], [-3, -14, 4, 5, HAIR], [1, -12, 4, 4, HAIR], [4, -9, 4, 3, HAIR],
+        [-6, -14, 2, 5, '#e8e8f8'], [-7, -5, 14, 2, CR],
+      ]);
+      const glow = (frameCount >> 3) % 2;
+      shapes(cx, cy, fc, [[-3, 1, 3, 4, SKS], [2, -2, 4, 2, glow ? GOLD : '#ffe88a'], [5, -2, 1, 2, '#ffffff'], [2, -4, 4, 1, OUT], [4, 4, 3, 1, '#6a3020'], [7, 0, 1, 2, SK], [-1, 2, 1, 3, '#b86a50']], false);
+    },
+    torsoDetail(f, J) {
+      const T = TF(J), Pt = (t, o) => { const p = T.at(t, o); return [p.x, p.y]; };
+      poly([Pt(1.02, -1), Pt(.58, 5.6), Pt(1.02, 9)], SKS); poly([Pt(1.02, 0), Pt(.62, 5.4), Pt(.9, 8), Pt(1.02, 8)], SK);
+      const l1 = T.at(1.03, -1), l2 = T.at(.52, 6.4), l3 = T.at(1.03, 9.4);
+      line(l1.x, l1.y, l2.x, l2.y, GOLD, 2); line(l2.x, l2.y, l3.x, l3.y, '#b8862a', 1);
+      const c1 = T.at(.42, -4), c2 = T.at(.3, 2); line(c1.x, c1.y, c2.x, c2.y, GIS, 1);
+      belt(f, J, .02, .15, CR);
+      const k = T.at(.08, 7.6); rect(k.x - 2, k.y - 2, 4, 4, OUT); rect(k.x - 1, k.y - 1, 2, 2, GOLD);
+      const sw = Math.sin(frameCount * .12) * .8;
+      line(k.x, k.y + 1, k.x + J.facing * (2 + sw), k.y + 8, CR, 2); line(k.x, k.y + 1, k.x - J.facing * (1 - sw), k.y + 7, '#8a1428', 2);
+    },
+  };
+  Object.assign(C.poses, BASE_POSES, {
+    call: P([0, 36], -8, [12, 0], [-11, 0], [8, -6], [10, 34]),
+  });
+  C.normals = stdNormals(1.1);
+  C.cmds = [{ dir: [6], btn: 'hk', ground: true, name: 'EARTH SPLITTER', input: '‚Üí+HK', desc: 'OVERHEAD HEEL DROP THAT CRACKS THE GROUND. MUST BE BLOCKED STANDING.',
+    move: N({ st: 17, ac: 4, rc: 15, dmg: 85, box: [12, 24, 30, 38], guard: 'high', p1: 'axe1', p2: 'axe2', heavy: 1, nocancel: 1, name: 'EARTH SPLITTER',
+      x: { onFrame(f, t) { if (t === 18) { shake(4); dust(f.x + f.facing * 30, 0, 8, f.facing); Snd.play('slam'); } } } }) }];
+  const bolt = H => ({   // KAI's fire
+    kind: 'special', name: 'SPIRIT BOLT', dur: 44, anim: [['fb1', 10], ['fb2', 34]], hits: [],
+    onFrame(f, t) {
+      if (t < 10) charge(f, C.energy);
+      if (t === 10) { spawnProj(f, { kind: 'bolt', x: f.x + f.facing * 34, y: 58, vx: f.facing * (H ? 5.6 : 3.8), w: 20, h: 16, dmg: 75, stun: 20, bstun: 16, chip: 16, hs: 10, spark: 'big', life: 240, col: C.energy, limit: 'obolt' }); Snd.play('proj'); }
+    },
+  });
+  const blade = H => {   // VEX + ZAN: vanish and slash
+    const end = H ? 15 : 13;
+    return {
+      kind: 'special', name: 'SHADOW BLADE', dur: H ? 40 : 36, inv: [3, end], afterimg: true, anim: [['crouch', 6], ['hp2', 999]],
+      hits: [HIT({ from: 7, to: end, box: [0, 30, 46, 40], dmg: H ? 105 : 90, stun: 22, bstun: 14, kd: 1, launch: [3, 4.5], hs: 12, spark: 'big', sfx: 'hhit', chip: 18, col: '#b85aff' })],
+      onFrame(f, t) {
+        if (t === 6) { Snd.play('teleport'); smoke(f); }
+        if (t >= 7 && t <= end && !f.ms.stop) { f.fwd(H ? 10 : 8.5); if (t % 3 === 0) addP({ x: f.x + f.facing * 20, y: f.y + rnd(40, 60), t: 'slash', s: rndi(14, 20), rot: rnd(-1, 1), dir: f.facing, life: 7, c: pick(['#b85aff', '#ffffff']) }); }
+        else f.vx *= .6;
+      },
+      onHit(f) { f.ms.stop = true; f.vx *= .2; },
+    };
+  };
+  const meteor = H => ({   // NOVA + YUKI: a frozen meteor from the sky
+    kind: 'special', name: 'FROST METEOR', dur: 40, anim: [['call', 40]], hits: [],
+    onFrame(f, t) {
+      if (t < 12) charge(f, '#8ae8ff');
+      if (t === 12 || (H && t === 20)) {
+        spawnProj(f, { kind: 'meteor', x: clampX(f.opp.x + (t === 20 ? f.facing * 34 : 0)), y: 260, vx: 0, vy: -7.5, w: 22, h: 22, dmg: H ? 55 : 75, stun: 22, bstun: 14, chip: 12, hs: 10, kd: 1, launch: [1.5, 5], juggle: 1, life: 90, col: '#8ae8ff', spark: 'big', sfx: 'hhit', groundDie: true, fromOwner: true, limit: 'omet' });
+        Snd.play('special');
+      }
+    },
+  });
+  const fang = H => ({   // KAI + TORA: flaming uppercut
+    kind: 'special', name: 'DRAGON FANG', dur: 999, airborne: true, landRec: H ? 22 : 16, inv: [0, H ? 10 : 5], grav: .6, superCancel: true,
+    anim: [['dp1', 3], ['dp2', 999]],
+    hits: [HIT({ from: 3, to: H ? 10 : 7, box: [0, 36, 30, 54], dmg: H ? 135 : 100, stun: 24, bstun: 18, kd: 1, launch: [2.2, H ? 8.4 : 7.2], juggle: 1, hs: 14, spark: 'big', sfx: 'hhit', chip: 20, col: '#ff6a2a' })],
+    onFrame(f, t) {
+      if (t === 3) { f.vy = H ? 9.4 : 7.8; f.fwd(H ? 2.4 : 1.8); f.y = Math.max(f.y, 1); Snd.play('special'); }
+      if (t >= 3 && t < 14) addP({ x: f.x + rnd(-8, 8) + f.facing * 10, y: f.y + rnd(30, 85), vy: -1, life: 10, c: pick(['#ff6a2a', '#ffd23a', '#ffffff']), s: 2 });
+    },
+  });
+  C.specials = [
+    { name: 'SPIRIT BOLT', input: 'S', slot: 'n', ...LH(bolt), cond: f => projCount(f, 'obolt') === 0, desc: 'A GOLDEN SPIRIT FIREBALL. ONE ON SCREEN AT A TIME.' },
+    { name: 'SHADOW BLADE', input: '‚Üí + S', slot: 'f', ...LH(blade), desc: 'VANISHES INTO SHADOW AND DASHES THROUGH WITH A SWORD SLASH. DODGES ATTACKS.' },
+    { name: 'FROST METEOR', input: '‚Üê + S', slot: 'b', ...LH(meteor), cond: f => projCount(f, 'omet') === 0, desc: 'DROPS A FROZEN METEOR ON THE FOE. HEAVY VERSION DROPS TWO.' },
+    { name: 'DRAGON FANG', input: '‚Üì + S', slot: 'd', motion: 'dp', ...LH(fang), desc: 'INVINCIBLE FLAMING UPPERCUT. ANTI-AIR.' },
+  ];
+  C.sup = {
+    kind: 'super', name: 'OMEGA NOVA', cost: 100, dur: 62, inv: [0, 14], anim: [['fb1', 12], ['fb2', 50]], hits: [],
+    onFrame(f, t) {
+      if (t < 12) charge(f, C.energy);
+      if (t === 12) { spawnProj(f, { kind: 'nova', x: f.x + f.facing * 40, y: 56, vx: f.facing * 3.2, w: 50, h: 50, dmg: 50, hits: 6, hitCD: 6, stun: 20, bstun: 12, chip: 12, hs: 5, juggle: 1, kdLast: 1, power: 3, life: 180, col: C.energy, spark: 'big', super: true }); Snd.play('explode'); shake(5); }
+    },
+  };
+  C.ult = rushMove({
+    name: 'ALL MASTERS', cost: 300, from: 8, to: 30, speed: 9, hits: 16, every: 3, dmg: 18, col: C.energy,
+    poses: ['lp2', 'hp2', 'lk2', 'hk2', 'fb2', 'hp2'], finPose: 'dp2', inv: [0, 30],
+    fx(f, d, m) { addP({ x: d.x + rnd(-8, 8), y: d.y + rnd(30, 64), t: 'slash', s: rndi(12, 20), rot: rnd(-1.2, 1.2), dir: f.facing, life: 7, c: HUES[m.n % HUES.length] }); },
+    finish(f, d, m) {
+      lockHit(f, d, 200, { spark: 'super', col: C.energy, hs: 20, final: true }); launch(d, 2.5, 10, true);
+      f.vy = 8; f.y = 1; f.mgrav = .6; m.landTo = true; shake(12); world.flash = 6; Snd.play('explode');
+      boom(d.x, d.y + 50, 40, HUES);
+    },
+  });
+  C.supDesc = 'THROWS A GIANT GOLDEN STAR THAT HITS 6 TIMES AND BEATS NORMAL PROJECTILES.';
+  C.ultDesc = 'INVINCIBLE DASH. ON HIT: 16 STRIKES, ONE FROM EVERY STYLE, AND A SKY-HIGH DRAGON FANG.';
+  C.extras = [['DEV FIGHTER', 'SECRET', 'UNLOCKED WITH THE CODE 44444.']];
+  C.ai = { ender: ['SHADOW BLADE'], close: [['DRAGON FANG', .12], ['SHADOW BLADE', .06]], mid: [['SPIRIT BOLT', .22], ['SHADOW BLADE', .14], ['FROST METEOR', .1]], far: [['SPIRIT BOLT', .35], ['FROST METEOR', .2]], supRange: 'mid' };
+  return C;
+}
+
+const CHARS = [mkKai(), mkVex(), mkGrom(), mkNova(), mkBolt(), mkSolana(), mkZan(), mkTora(), mkKnox(), mkYuki(), mkJinx(), mkGizmo(), mkVolta(), mkDozer(), mkOrbit(), mkTitan(), mkOmega()];
+// the last two are secret dev fighters: hidden until DEV mode is unlocked with the code 44444
+const BASE_N = 15;
+let DEV = false; try { DEV = localStorage.getItem('soDev') === '1'; } catch (e) { }
+function rosterN() { return DEV ? CHARS.length : BASE_N; }
 // throws for everyone
 for (const C of CHARS) {
   C.thr = {
@@ -3591,7 +3886,7 @@ function updateProjs() {
       if (p.t === p.activeAt) { Snd.play('explode'); addP({ x: p.x, y: p.y, t: 'ring', life: 14, s: 6, c: p.col, grow: 3 }); burst(p.x, p.y, 20, { c: ['#fff', p.col, '#ffd24a'], sp0: 2, sp1: 5, l0: 8, l1: 18 }); }
       if (p.t > p.activeAt + 8) p.dead = true;
     }
-    if (p.home && p.t === p.home) { const dx = p.tx - p.x, dy = 2 - p.y, L = Math.hypot(dx, dy) || 1; p.vx = dx / L * p.spd; p.vy = dy / L * p.spd; p.grav = 0; }
+    if (p.home && p.t === p.home) { if (p.track) p.tx = clampX(p.owner.opp.x + (p.toff || 0)); const dx = p.tx - p.x, dy = 2 - p.y, L = Math.hypot(dx, dy) || 1; p.vx = dx / L * p.spd; p.vy = dy / L * p.spd; p.grav = 0; }
     p.x += p.vx; p.y += p.vy;
     if (p.grav) p.vy -= p.grav;
     if (p.kind === 'meteor') p.vy -= .15;
@@ -4679,8 +4974,8 @@ function moveRows(C) {
 function openMoveList(idx, from) { G.ml = { idx, scroll: 0, from }; Snd.play('confirm'); }
 function moveListTick() {
   const ml = G.ml;
-  if (anyTapped(M_LEFT)) { ml.idx = (ml.idx + CHARS.length - 1) % CHARS.length; ml.scroll = 0; Snd.play('cursor'); }
-  if (anyTapped(M_RIGHT)) { ml.idx = (ml.idx + 1) % CHARS.length; ml.scroll = 0; Snd.play('cursor'); }
+  if (anyTapped(M_LEFT)) { ml.idx = (ml.idx + rosterN() - 1) % rosterN(); ml.scroll = 0; Snd.play('cursor'); }
+  if (anyTapped(M_RIGHT)) { ml.idx = (ml.idx + 1) % rosterN(); ml.scroll = 0; Snd.play('cursor'); }
   if (keyHeld(M_DOWN) && frameCount % 4 === 0) ml.scroll = Math.min(ml.max || 0, ml.scroll + 4);
   if (keyHeld(M_UP) && frameCount % 4 === 0) ml.scroll = Math.max(0, ml.scroll - 4);
   if (anyTapped(['Escape', 'Backspace', 'KeyB', 'Period', 'Tab', 'KeyV', 'Comma', 'Enter'])) { G.ml = null; Snd.play('back'); }
@@ -4690,9 +4985,10 @@ function drawMoveList() {
   X.globalAlpha = .9; rect(0, 0, W, H, '#07051a'); X.globalAlpha = 1;
   rect(6, 4, W - 12, H - 8, OUT); rect(7, 5, W - 14, H - 10, '#151032'); rect(7, 5, W - 14, 30, shade(C.color, -.5));
   // tabs
-  for (let i = 0; i < CHARS.length; i++) {
-    const tx = W - 8 - 5 * 37 + (i % 5) * 37, ty = 6 + Math.floor(i / 5) * 10, on = i === ml.idx;
-    rect(tx, ty, 36, 9, on ? CHARS[i].color : '#2a2448'); txt(CHARS[i].short || CHARS[i].name, tx + 18, ty + 1, { a: 'c', c: on ? '#ffffff' : '#8a84a8' });
+  const tn = rosterN(), tstep = tn > 15 ? 8 : 10;
+  for (let i = 0; i < tn; i++) {
+    const tx = W - 8 - 5 * 37 + (i % 5) * 37, ty = 6 + Math.floor(i / 5) * tstep, on = i === ml.idx;
+    rect(tx, ty, 36, tstep - 1, on ? CHARS[i].color : '#2a2448'); txt(CHARS[i].short || CHARS[i].name, tx + 18, ty + 1, { a: 'c', c: on ? '#ffffff' : '#8a84a8' });
   }
   X.drawImage(portrait(C, 1), 0, 0, 22, 22, 10, 6, 44, 44);
   txt(C.full, 58, 10, { c: '#ffffff', sh: OUT });
@@ -4830,10 +5126,10 @@ function selCtl(side) {
 }
 // the roster is one strip: left/right walk through all fighters, up/down jump half-way
 function gridMove(idx, p) {
-  const n = CHARS.length;
+  const n = rosterN();
   if (anyTapped(p.l)) return (idx + n - 1) % n;
   if (anyTapped(p.r)) return (idx + 1) % n;
-  if (anyTapped(p.u) || anyTapped(p.d)) return (idx + n / 2) % n;
+  if (anyTapped(p.u) || anyTapped(p.d)) return (idx + Math.floor(n / 2)) % n;
   return idx;
 }
 // mouse: click a portrait to move there, click it again to lock in
@@ -4843,14 +5139,14 @@ canvas.addEventListener('mousedown', e => {
   selClick = { x: (e.clientX - r.left) * W / r.width, y: (e.clientY - r.top) * H / r.height };
 });
 function rosterGeo() {
-  const n = CHARS.length, cw = Math.min(46, Math.floor((W - 8) / n)), pw = Math.min(22, Math.floor((cw - 2) / 2));
+  const n = rosterN(), cw = Math.min(46, Math.floor((W - 8) / n)), pw = Math.min(22, Math.floor((cw - 2) / 2));
   return { n, cw, pw, x0: Math.round((W - cw * n) / 2) + 1 };
 }
 function clickPick(s, side) {
   const c = selClick; selClick = null;
   if (!c || s.done || c.y < 157 || c.y > 205) return false;
   const g = rosterGeo(), i = Math.floor((c.x - g.x0 + 1) / g.cw);
-  if (i < 0 || i >= CHARS.length) return false;
+  if (i < 0 || i >= rosterN()) return false;
   if (i === s.idx) { s.done = true; s.prev.setState('win'); Snd.play('confirm'); }
   else { s.idx = i; refreshPreview(s, side); Snd.play('cursor'); }
   return true;
@@ -4898,7 +5194,7 @@ function renderSelect() {
   gradTxt('SELECT YOUR FIGHTER', W / 2, 3, 2, GOLD_GRAD, '#5a0a3a');
   // roster strip (2 rows of 4 on the pad, one strip on screen)
   const geo = rosterGeo(), pw2 = geo.pw * 2;
-  for (let i = 0; i < CHARS.length; i++) {
+  for (let i = 0; i < geo.n; i++) {
     const C = CHARS[i], x = geo.x0 + i * geo.cw, y = 159;
     rect(x - 2, y - 2, pw2 + 4, 48, OUT);
     for (let r = 0; r < 44; r++) rect(x, y + r, pw2, 1, shade(C.color, -.3 - r / 120));
@@ -5432,8 +5728,15 @@ function copyText(v, okMsg) {
 function netCopy(id) { const t = $id(id); if (t.value) { t.select(); copyText(t.value); } }
 let roomCode = '';
 function netLobbyBack() { sigClose(); netReset(); netUI(false); G.scene = 'title'; Snd.play('back'); }
+function toggleDev() {
+  DEV = !DEV; try { localStorage.setItem('soDev', DEV ? '1' : '0'); } catch (e) { }
+  $id('nCodeIn').value = '';
+  if (DEV) { Snd.play('win'); netStatus('DEV MODE UNLOCKED! TITAN-X and OMEGA are now on the character select screen. (Type 44444 again to hide them.)'); }
+  else { Snd.play('back'); netStatus('Dev mode off. The secret fighters are hidden again.'); }
+}
 async function netDoJoin() {
   const v = $id('nCodeIn').value;
+  if (v.replace(/\D/g, '') === '44444') { toggleDev(); return; }
   try { netStatus('Looking for room ' + fmtRoom(v.replace(/\D/g, '').padEnd(8, '-')) + '...'); await netJoinRoom(v); netStatus('Found it! Connecting... (this can take a few seconds)'); }
   catch (e) {
     sigClose(); netReset();
