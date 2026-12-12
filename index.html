@@ -435,6 +435,16 @@ function lerpPose(a, b, t) {
   o.l = lerp(a.l, b.l, t); o.r = lerp(a.r || 0, b.r || 0, t); o.tl = lerp(a.tl || 0, b.tl || 0, t);
   return o;
 }
+// like lerpPose but t may go past 0..1 (overshoot / exaggeration); feet never sink into the floor
+function lerpPoseU(a, b, t) {
+  const o = {};
+  for (const k of POSE_KEYS2) o[k] = [lerp(a[k][0], b[k][0], t), lerp(a[k][1], b[k][1], t)];
+  for (const k of ['fF', 'fN']) if (a[k][1] >= 0 && b[k][1] >= 0) o[k][1] = Math.max(0, o[k][1]);
+  o.l = lerp(a.l, b.l, t); o.r = lerp(a.r || 0, b.r || 0, t); o.tl = lerp(a.tl || 0, b.tl || 0, t);
+  return o;
+}
+const easeOut = k => 1 - (1 - k) * (1 - k);
+const easeBack = k => { const c = 1.70158, u = k - 1; return 1 + (c + 1) * u * u * u + c * u * u; };   // snaps ~9% past, then settles
 function P(h, l, fF, fN, hF, hN, extra) { return Object.assign({ h, l, fF, fN, hF, hN }, extra || {}); }
 
 // ------- base pose library (s = 1 units); characters override entries
@@ -4183,7 +4193,8 @@ function walkPose(f) {
   b.fF = [b.fF[0] + Math.sin(ph) * 7, Math.max(0, Math.cos(ph)) * 4];
   b.fN = [b.fN[0] - Math.sin(ph) * 7, Math.max(0, -Math.cos(ph)) * 4];
   b.h = [b.h[0], b.h[1] + Math.abs(Math.sin(ph)) * 1.2];
-  b.hF = [b.hF[0], b.hF[1] + Math.sin(ph) * 1.5]; b.hN = [b.hN[0], b.hN[1] - Math.sin(ph) * 1.5];
+  b.hF = [b.hF[0] - Math.sin(ph) * 2.5, b.hF[1] + Math.sin(ph) * 1.5]; b.hN = [b.hN[0] + Math.sin(ph) * 2.5, b.hN[1] - Math.sin(ph) * 1.5];
+  b.l += 3 * f.walking; b.tl = (b.tl || 0) - 2 * f.walking;
   return b;
 }
 function animPose(f) {
@@ -4194,6 +4205,7 @@ function animPose(f) {
     const [nm, dur] = A[i], p = resolvePose(f, nm);
     if (t < acc + dur || i === A.length - 1) {
       const k = nm === '@' ? (t - acc + 1) / Math.max(1, dur) : (t - acc + 1) / Math.min(3, Math.max(1, dur));
+      if (prev && nm !== '@' && k < 1) return lerpPoseU(prev, p, easeBack(clamp(k, 0, 1)));
       return lerpPose(prev || p, p, clamp(k, 0, 1));
     }
     prev = p; acc += dur;
@@ -4204,7 +4216,7 @@ function getPose(f) {
   const C = f.ch, PZ = C.poses, t = f.t;
   switch (f.state) {
     case 'intro': return t < 80 ? lerpPose(PZ.intro, idlePose(f), clamp((t - 60) / 20, 0, 1)) : idlePose(f);
-    case 'stand': if (f.guard) return PZ.block; if (f.walking) return walkPose(f); return t < 4 ? lerpPose(PZ.crouch, idlePose(f), t / 4) : idlePose(f);
+    case 'stand': if (f.guard) return PZ.block; if (f.walking) return walkPose(f); return idlePose(f);
     case 'crouch': {
       if (f.guard) return PZ.cblock;
       if (f.walking && f.vx) { const ph = t * .25, b = clonePose(PZ.crouch); b.fF = [b.fF[0] + Math.sin(ph) * 6, Math.max(0, Math.cos(ph)) * 3]; b.fN = [b.fN[0] - Math.sin(ph) * 6, Math.max(0, -Math.cos(ph)) * 3]; b.hF = [b.hF[0] - Math.sin(ph) * 5, b.hF[1] + Math.max(0, -Math.cos(ph)) * 3]; b.hN = [b.hN[0] + Math.sin(ph) * 5, b.hN[1] + Math.max(0, Math.cos(ph)) * 3]; return b; }
@@ -4212,17 +4224,32 @@ function getPose(f) {
     }
     case 'jumpsq': return lerpPose(idlePose(f), PZ.crouch, .5);
     case 'air': {
+      const base = clonePose(lerpPose(PZ.jump, PZ.fall, clamp((C.jv * .35 - f.vy) / (C.jv * .7), 0, 1)));
       if (f.jumpDir !== 0 && f.jumps === 1 && C.id !== 'grom') {
         const k = clamp(f.t / (2 * C.jv / C.jg), 0, 1);
-        if (k > .1 && k < .85) { const p = clonePose(PZ.tuck); p.r = 360 * ((k - .1) / .75) * f.jumpDir; return p; }
+        if (k > .1 && k < .85) {
+          const p = clonePose(PZ.tuck); p.r = 360 * ((k - .1) / .75) * f.jumpDir;
+          base.r = k > .5 ? 360 * f.jumpDir : 0;
+          return lerpPose(base, p, clamp((k - .1) / .08, 0, 1) * clamp((.85 - k) / .08, 0, 1));
+        }
       }
-      return f.vy > 0 ? PZ.jump : PZ.fall;
+      return base;
     }
     case 'land': return lerpPose(PZ.crouch, idlePose(f), t / Math.max(1, f.landT));
     case 'dash': return f.dashDir > 0 ? PZ.dash : PZ.bdash;
     case 'attack': { const p = animPose(f); if (f.ms.rot == null) return p; const q = clonePose(p); q.r = f.ms.rot; return q; }
-    case 'block': return f.crouchBlock ? PZ.cblock : PZ.block;
-    case 'hit': return f.crouchHit ? PZ.churt : (f.hitstun > 6 ? PZ.hurt2 : PZ.hurt);
+    case 'block': {
+      const p = clonePose(f.crouchBlock ? PZ.cblock : PZ.block);
+      if (t < 6) { const e = 1 - easeOut(t / 6); p.h = [p.h[0] - 3 * e, p.h[1]]; p.l -= 7 * e; p.tl = (p.tl || 0) - 6 * e; }
+      return p;
+    }
+    case 'hit': {
+      const base = f.crouchHit ? PZ.churt : lerpPose(PZ.hurt, PZ.hurt2, clamp((f.hitstun - 2) / 8, 0, 1));
+      const snap = f.crouchHit ? lerpPoseU(PZ.crouch, PZ.churt, 1.4) : lerpPoseU(PZ.hurt, PZ.hurt2, 1.45);
+      let p = t < 7 ? lerpPose(snap, base, easeOut(t / 7)) : base;
+      if (f.hitstun < 4) p = lerpPose(p, f.crouchHit ? PZ.crouch : idlePose(f), (4 - f.hitstun) / 5);
+      return p;
+    }
     case 'airHit': { const p = clonePose(PZ.launch); if (f.kd) p.r = -clamp(f.t * 5, 0, 60); return p; }
     case 'down': return PZ.down;
     case 'getup': return t < 10 ? PZ.down : lerpPose(PZ.crouch, idlePose(f), (t - 10) / 12);
@@ -4237,6 +4264,54 @@ function drawShadow(x, y, w, a) {
   for (let dy = -2; dy <= 2; dy++) { const hw = w * Math.sqrt(1 - (dy / 2.6) ** 2); X.fillRect(Math.round(x - hw), Math.round(y + dy), Math.round(hw * 2), 1); }
   X.globalAlpha = 1;
 }
+// Display smoothing (drawing only, never touches the simulation): the drawn pose eases toward the
+// real pose so state changes blend instead of popping. Strikes after their first frames stay exact.
+function smoothRate(f) {
+  switch (f.state) {
+    case 'attack': return f.mt < 3 && !f.ms.pose ? .5 : 1;
+    case 'hit': case 'airHit': case 'locked': case 'x': return 1;
+    case 'block': return .7;
+    default: return .45;
+  }
+}
+function displayPose(f, target) {
+  const prev = f._dp, steps = Math.min(4, frameCount - (f._dpF == null ? frameCount : f._dpF));
+  if (!prev || f._dpF == null || steps < 0) { f._dp = target; f._dpF = frameCount; return target; }
+  if (steps === 0) return prev;
+  f._dpF = frameCount;
+  const a = 1 - Math.pow(1 - smoothRate(f), steps);
+  if (a >= 1) { f._dp = target; return target; }
+  const from = Math.abs((prev.r || 0) - (target.r || 0)) > 90 ? Object.assign(clonePose(prev), { r: target.r || 0 }) : prev;
+  return (f._dp = lerpPose(from, target, a));
+}
+// motion smear: a fading arc that follows the hand or foot doing the hitting
+function drawSmear(f, J, camX) {
+  const m = f.move;
+  const h = f.state === 'attack' && m && !f.ms.lock && m.hits && m.hits.find(x => !x.rush && f.mt >= x.from - 2 && f.mt <= x.to);
+  if (!h) { f._sm = null; return; }
+  const sm = f._sm || (f._sm = { F: -1, pts: [] });
+  if (sm.F !== frameCount) {
+    sm.F = frameCount;
+    const rel = k => [(J[k].x - J.hip.x) * J.facing, J[k].y - J.hip.y];
+    sm.pts.push({ wN: rel('wN'), aN: rel('aN'), wF: rel('wF'), aF: rel('aF') });
+    if (sm.pts.length > 4) sm.pts.shift();
+  }
+  if (sm.pts.length < 2) return;
+  let best = null, bl = 14;
+  for (const k of ['wN', 'aN', 'wF', 'aF']) {
+    let L = 0; for (let i = 1; i < sm.pts.length; i++) L += Math.hypot(sm.pts[i][k][0] - sm.pts[i - 1][k][0], sm.pts[i][k][1] - sm.pts[i - 1][k][1]);
+    if (L > bl) { bl = L; best = k; }
+  }
+  if (!best) return;
+  const pt = i => ({ x: J.hip.x + sm.pts[i][best][0] * J.facing, y: J.hip.y + sm.pts[i][best][1] });
+  const n = sm.pts.length, col = h.col || f.ch.energy;
+  for (let i = 1; i < n; i++) {
+    const a = pt(i - 1), b = pt(i), k = i / (n - 1);
+    X.globalAlpha = .35 * k; line(a.x, a.y, b.x, b.y, col, Math.round(3 + k * 6));
+    X.globalAlpha = .6 * k; line(a.x, a.y, b.x, b.y, '#ffffff', Math.round(1 + k * 3));
+  }
+  X.globalAlpha = 1;
+}
 function drawFighter(f, camX, gy) {
   gy = gy == null ? GROUND : gy;
   const C = f.ch, m = f.move;
@@ -4248,8 +4323,9 @@ function drawFighter(f, camX, gy) {
   }
   if (f.state === 'attack' && m.invisible && f.mt >= m.invisible[0] && f.mt <= m.invisible[1]) return;
   if (f.state === 'attack' && f.ms.hidden) return;
-  const P = getPose(f);
+  const P = displayPose(f, getPose(f));
   let ox = Math.round(f.x - camX), oy = gy - Math.round(f.y);
+  if (f.state === 'down' && f.t < 12) oy -= Math.round(Math.sin(f.t / 12 * Math.PI) * 5);   // bounce off the floor
   if (C.hover && ['stand', 'intro', 'win'].includes(f.state) && !f.walking) oy -= Math.round(2 + Math.sin(frameCount * .08) * 1.5);
   if (f.shakeT > 0 && world.hitstop > 0) ox += (frameCount % 2 ? 2 : -2);
   const fc = f.drawFlip ? -f.facing : f.facing;
@@ -4257,6 +4333,7 @@ function drawFighter(f, camX, gy) {
   for (const rb of f.ribbons) { const a = rb.def.anchor === 'head' ? J.head : rb.def.anchor === 'hip' ? J.hip : J.neck; updateRibbon(rb, a.x + rb.def.off[0] * fc, a.y + rb.def.off[1], fc); }
   if (f.flash > 0 && frameCount % 2) TINT = '#ffffff';
   if (f.glow > 0 && frameCount % 8 < 2) TINT = shade(C.energy, .5);
+  drawSmear(f, J, camX);
   drawBody(f, J);
   TINT = null;
   if (f.iceT > 0 && ['hit', 'airHit', 'locked'].includes(f.state)) {
